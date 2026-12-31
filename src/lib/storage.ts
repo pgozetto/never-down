@@ -1,0 +1,22 @@
+import "server-only";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { env } from "./env";
+
+// Own variable names on purpose: AWS_* names clash with the hosting platform's.
+let client: S3Client | undefined;
+const s3 = () => (client ??= new S3Client({
+  endpoint: env("STORAGE_ENDPOINT"), region: env("STORAGE_REGION"), forcePathStyle: true,
+  credentials: { accessKeyId: env("STORAGE_KEY_ID"), secretAccessKey: env("STORAGE_SECRET") },
+  requestChecksumCalculation: "WHEN_REQUIRED", // otherwise upload links carry the checksum of an empty file
+}));
+const at = (Key: string) => ({ Bucket: env("STORAGE_BUCKET"), Key });
+
+export const uploadLink = (key: string, mime: string) =>
+  getSignedUrl(s3(), new PutObjectCommand({ ...at(key), ContentType: mime }), { expiresIn: 3600 });
+export const downloadLink = (key: string, seconds: number) =>
+  getSignedUrl(s3(), new GetObjectCommand(at(key)), { expiresIn: seconds });
+export const removeFile = (key: string) => s3().send(new DeleteObjectCommand(at(key)));
+
+export const writeNote = (key: string, Body: string) => s3().send(new PutObjectCommand({ ...at(key), Body, ContentType: "text/plain" }));
+export const readNote = async (key: string) => (await s3().send(new GetObjectCommand(at(key)))).Body!.transformToString();

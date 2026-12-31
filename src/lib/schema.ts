@@ -1,0 +1,79 @@
+import { z } from "zod";
+
+export const PLATFORMS = ["instagram", "tiktok", "youtube"] as const;
+export type Platform = (typeof PLATFORMS)[number];
+export const PLATFORM_NAME: Record<Platform, string> = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube" };
+export const CAPTION_LIMIT: Record<Platform, number> = { instagram: 2200, tiktok: 2200, youtube: 5000 };
+export const MAX_VIDEO_BYTES = 4 * 1024 ** 3;
+
+export const TIKTOK_PRIVACY = ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"] as const;
+
+export const instagramSettings = z.object({ shareToFeed: z.boolean() });
+
+export const tiktokSettings = z
+  .object({
+    privacy: z.enum(TIKTOK_PRIVACY, { error: "Choose who can view the TikTok video" }),
+    comment: z.boolean(),
+    duet: z.boolean(),
+    stitch: z.boolean(),
+    ownBrand: z.boolean(),
+    paidPartnership: z.boolean(),
+    aiGenerated: z.boolean(),
+    consent: z.literal(true, { error: "Accept TikTok's music terms to post there" }),
+  })
+  .refine((s) => !(s.paidPartnership && s.privacy === "SELF_ONLY"), "A paid partnership cannot be private on TikTok");
+
+export const youtubeSettings = z.object({
+  title: z.string().trim().min(1, "Add a YouTube title").max(100, "The YouTube title can have up to 100 characters")
+    .regex(/^[^<>]*$/, "The YouTube title cannot contain < or >"),
+  privacy: z.enum(["public", "unlisted", "private"], { error: "Choose who can view the YouTube video" }),
+  madeForKids: z.boolean({ error: "Say whether the YouTube video is made for kids" }),
+  aiGenerated: z.boolean(),
+});
+
+const base = { accountId: z.uuid(), scheduledAt: z.iso.datetime({ offset: true }) };
+const caption = (p: Platform) =>
+  z.string().max(CAPTION_LIMIT[p], `The ${PLATFORM_NAME[p]} text can have up to ${CAPTION_LIMIT[p]} characters`);
+
+export const targetSchema = z.discriminatedUnion("platform", [
+  z.object({ ...base, platform: z.literal("instagram"), caption: caption("instagram"), settings: instagramSettings }),
+  z.object({ ...base, platform: z.literal("tiktok"), caption: caption("tiktok"), settings: tiktokSettings }),
+  z.object({
+    ...base, platform: z.literal("youtube"), settings: youtubeSettings,
+    caption: caption("youtube")
+      .regex(/^[^<>]*$/, "The YouTube description cannot contain < or >")
+      .refine((s) => new TextEncoder().encode(s).length <= 5000, "The YouTube description is too long"),
+  }),
+]);
+
+export const postSchema = z.object({
+  videoId: z.uuid(),
+  title: z.string().trim().min(1, "Give the post a name").max(120),
+  targets: z.array(targetSchema).min(1, "Choose at least one account").max(20),
+});
+
+/** Allows "now" (with a little clock drift) up to one year ahead. */
+export function scheduleProblem(iso: string, now = Date.now()): string | null {
+  const t = Date.parse(iso);
+  if (t < now - 5 * 60_000) return "That time has already passed";
+  if (t > now + 366 * 86_400_000) return "You can schedule up to one year ahead";
+  return null;
+}
+
+export const videoSchema = z.object({
+  filename: z.string().min(1).max(255),
+  mime: z.enum(["video/mp4", "video/quicktime"], { error: "Use an MP4 or MOV video" }),
+  size: z.number().int().positive().max(MAX_VIDEO_BYTES, "The video can be up to 4 GB"),
+  duration: z.number().positive().max(86_400).nullable(),
+});
+
+export type TargetRow = {
+  id: string; post_id: string; account_id: string; platform: Platform; caption: string;
+  scheduled_at: string; status: "scheduled" | "publishing" | "published" | "failed" | "needs_review" | "cancelled";
+  error: string | null; external_url: string | null;
+  posts: { title: string }; social_accounts: { username: string | null; display_name: string | null };
+};
+export type AccountRow = {
+  id: string; platform: Platform; username: string | null; display_name: string | null; avatar_url: string | null;
+  status: "active" | "needs_reconnect" | "disconnected";
+};

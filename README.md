@@ -1,1 +1,74 @@
-# never-down
+# Never Down
+
+Upload a video once and schedule it for Instagram Reels, TikTok and YouTube from a day, week or month calendar.
+
+**Stack:** Next.js on Vercel, and Neon for the database, private video storage and the one-minute timer. Login runs inside the app with better-auth, because Neon's managed login has no two-step login yet.
+
+## Setup
+
+You need a domain with HTTPS. In this guide it is `https://YOUR-DOMAIN`.
+
+### 1. Neon
+1. Create a project in **AWS US East (N. Virginia)**. Storage and the timer work only in some regions, and São Paulo is not one of them yet. A project's region cannot be changed later.
+2. Copy `.env.example` to `.env.production`. Fill in `APP_URL`, the two connection strings and the three generated secrets.
+3. Create the tables:
+   ```bash
+   npm install
+   node --env-file=.env.production scripts/migrate.mjs
+   ```
+4. Create the private `videos` bucket and the timer, both described in `neon.ts`:
+   ```bash
+   npx neon link
+   npx neon deploy --env .env.production
+   ```
+   This writes the storage keys to `.env.local` or `.env` as `AWS_...`. Copy them to the `STORAGE_...` names in `.env.production`.
+
+**Plan:** the free plan includes 5 GB of stored video and 5 GB of traffic a month. Every platform a video goes to counts as traffic, so a 100 MB video sent to three platforms uses about 300 MB. Above the limit Neon pauses the project and posts stop. For daily posting, use the pay-as-you-go Launch plan.
+
+### 2. Platform apps
+Create a developer app on each platform and register its redirect URL exactly:
+
+| Platform | Where | Redirect URL | Permissions |
+|---|---|---|---|
+| Instagram | developers.facebook.com, "Instagram API with Instagram Login" | `https://YOUR-DOMAIN/connect/instagram/callback` | `instagram_business_basic`, `instagram_business_content_publish` |
+| TikTok | developers.tiktok.com, Login Kit + Content Posting API with Direct Post | `https://YOUR-DOMAIN/connect/tiktok/callback` | `user.info.basic`, `video.publish` |
+| YouTube | console.cloud.google.com, enable YouTube Data API v3, OAuth client "Web application" | `https://YOUR-DOMAIN/connect/youtube/callback` | `youtube.upload`, `youtube.readonly` |
+
+- **Instagram:** needs a professional (creator or business) account. For an account you own, app review is not required. Other people's accounts need app review and business verification.
+- **TikTok:** until TikTok audits the app, posts are private only, and the TikTok account itself must be set to private while posting.
+- **YouTube:** move the OAuth consent screen from "Testing" to "In production". In Testing, the login expires every 7 days. Default limit: 100 uploads a day for the whole app.
+
+### 3. Vercel
+1. Import the repository and add every variable from `.env.example`, except `DATABASE_URL_UNPOOLED`. Mark the secret ones as Sensitive.
+2. Keep a safe copy of `TOKEN_ENCRYPTION_KEY` and `AUTH_SECRET`. Losing the first means connecting every account again. Losing the second locks everyone out of two-step login.
+3. Set `ALLOWED_EMAILS` to your own email. Nobody else can sign up.
+4. For confirmation and password emails, add a `RESEND_API_KEY` from resend.com and a `MAIL_FROM` on a domain verified there. Without them, the links appear in the Vercel logs, which is enough for one person.
+
+### 4. First run
+Sign up, confirm your email, scan the QR code with an authenticator app, save the backup codes, connect one account, and schedule one **private** YouTube video a few minutes ahead as a test.
+
+## How publishing works
+- Every minute a small Neon Function calls `/api/cron/publish`, which leases due jobs. A job cannot be run by two workers at once.
+- The time of the next post is kept in a small file in storage, so the database sleeps until something is due. It is also checked once an hour in any case.
+- Progress is saved after every step, so a crash resumes instead of restarting.
+- If a platform may have received a post but never confirmed it, the post is marked **Check your profile**. It is never sent again automatically.
+- Posts more than 6 hours late are marked as missed instead of going out at a strange time.
+
+## Security
+- Two-step login is mandatory. A password alone opens nothing, and wrong codes lock the second step for 15 minutes.
+- Pages read data through a database role that sees one user's rows and can never open tokens or logins. All writes go through validated server routes.
+- Platform tokens are encrypted (AES-256-GCM) with a key that is not in the database, and no browser can read them.
+- Videos are private and reachable only through links that expire.
+- Official platform logins only, with protection against forged connections.
+- Strict Content-Security-Policy, same-origin checks, script-proof session cookies and an activity log.
+
+## Not included yet
+Billing, teams, email alerts for failed posts, automatic deletion of old videos, custom thumbnails, photo posts.
+
+## Development
+```bash
+npm install
+npm test
+npm run typecheck
+npm run dev
+```
