@@ -5,6 +5,7 @@ export type Platform = (typeof PLATFORMS)[number];
 export const PLATFORM_NAME: Record<Platform, string> = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube" };
 export const CAPTION_LIMIT: Record<Platform, number> = { instagram: 2200, tiktok: 2200, youtube: 5000 };
 export const MAX_VIDEO_BYTES = 4 * 1024 ** 3;
+export const MAX_COVER_BYTES = 2_000_000; // the limit in YouTube's documentation
 
 export const TIKTOK_PRIVACY = ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"] as const;
 

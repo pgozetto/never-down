@@ -19,6 +19,9 @@ export const downloadLink = (key: string, seconds: number, saveAs?: string) =>
   getSignedUrl(s3(), new GetObjectCommand({ ...at(key), ResponseContentDisposition: saveAs && contentDisposition(saveAs) }), { expiresIn: seconds });
 const contentDisposition = (name: string) =>
   `attachment; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+export const putFile = (key: string, Body: Uint8Array, ContentType: string) => s3().send(new PutObjectCommand({ ...at(key), Body, ContentType }));
+export const readFile = async (key: string) =>
+  new Uint8Array(await (await s3().send(new GetObjectCommand(at(key)))).Body!.transformToByteArray());
 export const removeFile = (key: string) => s3().send(new DeleteObjectCommand(at(key)));
 
 export const writeNote = (key: string, Body: string) => s3().send(new PutObjectCommand({ ...at(key), Body, ContentType: "text/plain" }));

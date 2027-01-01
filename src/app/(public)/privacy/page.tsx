@@ -14,7 +14,7 @@ export default function Privacy() {
       <ul>
         <li><b>Your login:</b> your email, a scrambled (hashed) password and your encrypted two-step login secret. For each sign-in, also the IP address and browser, to protect your account.</li>
         <li><b>Your connected accounts:</b> the account&apos;s ID, name and picture, and the access keys the platform gives us. The keys are encrypted. We never receive your social media passwords.</li>
-        <li><b>Your content:</b> the videos you upload, their titles, captions, settings and schedule, and the result of each post.</li>
+        <li><b>Your content:</b> the videos and covers you upload, their titles, captions, settings and schedule, and the result of each post.</li>
         <li><b>Your alert devices:</b> if you turn on alerts, the private address your browser gives us for sending them.</li>
         <li><b>An activity list:</b> sign-ins, connections and posts, which you can see on the Security page.</li>
       </ul>
@@ -40,6 +40,7 @@ export default function Privacy() {
       <ul>
         <li>Disconnect an account on the Accounts page and its access keys are deleted at once. Its scheduled posts are cancelled.</li>
         <li>Turn off alerts or sign out on a device, and its alert address is deleted.</li>
+        <li>A video file and its cover are deleted from Never Down once the video is posted, or cancelled, everywhere you planned it. If a post fails, the file stays until you post or remove it. Uploads you never schedule are deleted after about a day.</li>
         <li>Everything else is kept while you have an account.</li>
         <li>To delete your account with all its videos and data, {contact
           ? <>write to <a href={`mailto:${contact}`}>{contact}</a> from the email you signed up with. It is done within 30 days.</>

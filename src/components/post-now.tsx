@@ -7,7 +7,7 @@ import { LocalTime } from "./time";
 
 export type PostNowData = {
   id: string; platform: Platform; caption: string; status: TargetRow["status"]; scheduled_at: string;
-  title: string; video_title: string | null; filename: string; mime: string; size: number;
+  title: string; video_title: string | null; filename: string; mime: string; size: number; coverUrl: string | null;
 };
 /** Where a video is posted from a browser. */
 const UPLOAD_PAGE: Record<Platform, string> = {
@@ -97,6 +97,12 @@ export function PostNow({ t }: { t: PostNowData }) {
         {canShare === false && <div className="row"><button onClick={download}>Save the video</button>{openLink}</div>}
         {canShare && <button className="link" onClick={download}>Save the video instead</button>}
       </section>
+
+      {t.coverUrl && <section className="account">
+        <h2>Your cover</h2>
+        <div className="row"><img className="cover" src={t.coverUrl} alt="Chosen cover" /><a className="button secondary" href={t.coverUrl}>Save the cover</a></div>
+        <p className="muted">Pick this moment, or add this image, when {name} asks for a cover.</p>
+      </section>}
 
       {(t.caption || (t.platform === "youtube" && t.video_title)) && <section className="account">
         <h2>2. Paste the text</h2>

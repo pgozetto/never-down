@@ -98,7 +98,7 @@ export const tiktok: Connector = {
     }));
   },
 
-  async publish({ token, caption, settings, video, step, save, timeLeft }) {
+  async publish({ token, caption, settings, video, cover, step, save, timeLeft }) {
     const s = tiktokSettings.parse(settings);
     const plan = chunkPlan(video.size);
 
@@ -110,6 +110,7 @@ export const tiktok: Connector = {
           title: caption, privacy_level: s.privacy,
           disable_comment: !s.comment, disable_duet: !s.duet, disable_stitch: !s.stitch,
           brand_content_toggle: s.paidPartnership, brand_organic_toggle: s.ownBrand, is_aigc: s.aiGenerated,
+          ...(cover?.ms != null && { video_cover_timestamp_ms: cover.ms }), // TikTok takes no separate image
         },
         source_info: { source: "FILE_UPLOAD", video_size: video.size, chunk_size: plan.chunkSize, total_chunk_count: plan.count },
       });

@@ -2,7 +2,8 @@
 export async function send<T = unknown>(url: string, method = "GET", body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+    res = await fetch(url, { method, headers: body ? { "Content-Type": body instanceof Blob ? body.type : "application/json" } : {},
+      body: body instanceof Blob ? body : body ? JSON.stringify(body) : undefined });
   } catch {
     throw new Error("No connection. Check your internet and try again.");
   }

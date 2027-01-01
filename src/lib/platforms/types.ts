@@ -15,16 +15,19 @@ export type VideoSource = {
   read: (start: number, end: number) => Promise<Uint8Array<ArrayBuffer>>;
 };
 
+/** The chosen thumbnail: always a JPEG, and `ms` too when it is a moment of the video. */
+export type Cover = { ms: number | null; publicUrl: () => Promise<string>; read: () => Promise<Uint8Array<ArrayBuffer>> };
+
 export type PublishContext = {
   token: string; externalId: string; username: string | null;
-  caption: string; settings: unknown; video: VideoSource; step: Step;
+  caption: string; settings: unknown; video: VideoSource; cover: Cover | null; step: Step;
   save: (step: Step) => Promise<void>;
   timeLeft: () => number;
 };
 
 export type Outcome =
   | { kind: "wait"; step: Step; seconds: number }
-  | { kind: "done"; externalId: string | null; url: string | null }
+  | { kind: "done"; externalId: string | null; url: string | null; /** Posted, but something small went wrong. */ note?: string }
   /** The platform may or may not have posted it. Never retried automatically. */
   | { kind: "review"; message: string };
 

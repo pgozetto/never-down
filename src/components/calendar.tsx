@@ -122,7 +122,7 @@ function Detail({ t, close, changed }: { t: TargetRow; close: () => void; change
     <dialog ref={ref} onClose={close} aria-labelledby="detail-title">
       <h2 id="detail-title">{t.posts.title}</h2>
       <p>{PLATFORM_NAME[t.platform]}, {t.social_accounts.mode === "reminder" ? "by reminder" : t.social_accounts.username ? `@${t.social_accounts.username}` : t.social_accounts.display_name}. {STATUS[t.status]}.</p>
-      {t.error && <p className="note bad">{t.error}</p>}
+      {t.error && <p className={`note${t.status === "published" ? "" : " bad"}`}>{t.error}</p>}
       {t.caption && <p className="caption">{t.caption}</p>}
       {t.external_url && <p><a href={t.external_url} target="_blank" rel="noreferrer">Open on {PLATFORM_NAME[t.platform]}</a></p>}
       {t.social_accounts.mode === "reminder" && (t.status === "scheduled" || t.status === "ready") &&
@@ -134,7 +134,8 @@ function Detail({ t, close, changed }: { t: TargetRow; close: () => void; change
           <button className="secondary" disabled={busy} onClick={() => act({ action: "cancel" })}>Cancel this post</button>
         </div>
       </>}
-      {t.status === "failed" && <button disabled={busy} onClick={() => act({ action: "retry" })}>Post now</button>}
+      {t.status === "failed" && <div className="row"><button disabled={busy} onClick={() => act({ action: "retry" })}>Post now</button>
+        <button className="secondary" disabled={busy} onClick={() => act({ action: "cancel" })}>Remove this post</button></div>}
       {t.status === "needs_review" && <div className="row">
         <button disabled={busy} onClick={() => act({ action: "mark_published" })}>It is on my profile</button>
         <button className="secondary" disabled={busy} onClick={() => act({ action: "retry" })}>It is missing, post again</button>

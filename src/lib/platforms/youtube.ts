@@ -1,7 +1,7 @@
 import "server-only";
 import { env } from "../env";
 import { youtubeSettings } from "../schema";
-import { call, form, inSeconds, NeedsReconnect, PlatformRejected, type Connector, type Outcome, type Tokens } from "./types";
+import { call, form, inSeconds, NeedsReconnect, PlatformRejected, type Connector, type Outcome, type PublishContext, type Tokens } from "./types";
 
 const CHUNK = 8 * 1024 * 1024; // must be a multiple of 256 KB
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -17,9 +17,25 @@ async function reject(res: Response): Promise<never> {
   throw new PlatformRejected(b.error?.message ?? `YouTube refused the request (${res.status})`);
 }
 
-async function done(res: Response): Promise<Outcome> {
-  const v = (await res.json()) as { id: string };
-  return { kind: "done", externalId: v.id, url: `https://www.youtube.com/watch?v=${v.id}` };
+const THUMBNAIL_TRIES = 4;
+
+/** The video is up. Sets its thumbnail, and never lets a thumbnail problem make the post look failed. */
+async function finish(id: string, auth: Record<string, string>, { cover, step }: Pick<PublishContext, "cover" | "step">): Promise<Outcome> {
+  const posted = { kind: "done", externalId: id, url: `https://www.youtube.com/watch?v=${id}` } as const;
+  if (!cover) return posted;
+  const tries = Number(step.thumbnailTries ?? 0) + 1;
+  try {
+    const res = await call(`https://www.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=${encodeURIComponent(id)}`,
+      { method: "POST", headers: { ...auth, "Content-Type": "image/jpeg" }, body: await cover.read() });
+    if (res.ok) return posted;
+    if (res.status === 403)
+      return { ...posted, note: "The video is posted, but YouTube refused the thumbnail. Verify your phone at youtube.com/verify, then add it in YouTube Studio." };
+    console.error("thumbnail refused", res.status);
+  } catch (e) {
+    console.error("thumbnail failed", e instanceof Error ? e.message : "unknown");
+  }
+  if (tries < THUMBNAIL_TRIES) return { kind: "wait", step: { ...step, thumbnailTries: tries }, seconds: 60 };
+  return { ...posted, note: "The video is posted, but its thumbnail could not be set. You can add it in YouTube Studio." };
 }
 
 const nextByte = (res: Response) => {
@@ -78,16 +94,22 @@ export const youtube: Connector = {
     await call("https://oauth2.googleapis.com/revoke", form({ token: t.refresh ?? t.access }));
   },
 
-  async publish({ token, caption, settings, video, step, save, timeLeft }) {
+  async publish({ token, caption, settings, video, cover, step, save, timeLeft }) {
     const s = youtubeSettings.parse(settings);
     const auth = { Authorization: `Bearer ${token}` };
     let offset = 0;
+    const uploaded = async (res: Response) => {
+      const { id } = (await res.json()) as { id: string };
+      await save((step = { ...step, videoId: id })); // from here a restart continues with the thumbnail
+      return finish(id, auth, { cover, step });
+    };
+    if (step.videoId) return finish(String(step.videoId), auth, { cover, step });
 
     if (step.session) {
       // Ask YouTube what it already has. If the upload had finished, this returns the video itself.
       const q = await call(String(step.session),
         { method: "PUT", headers: { ...auth, "Content-Range": `bytes */${video.size}` } });
-      if (q.status === 200 || q.status === 201) return done(q);
+      if (q.status === 200 || q.status === 201) return uploaded(q);
       if (q.status === 308) offset = nextByte(q);
       else if (q.status === 404 || q.status === 410) {
         if (step.lastChunkSent)
@@ -123,7 +145,7 @@ export const youtube: Connector = {
       const res = await call(String(step.session), {
         method: "PUT", body, headers: { ...auth, "Content-Type": video.mime, "Content-Range": `bytes ${offset}-${end}/${video.size}` },
       }, 70_000);
-      if (res.status === 200 || res.status === 201) return done(res);
+      if (res.status === 200 || res.status === 201) return uploaded(res);
       if (res.status !== 308) await reject(res);
       const next = nextByte(res);
       if (next <= offset) throw new Error("YouTube upload is not advancing");

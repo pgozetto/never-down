@@ -70,7 +70,7 @@ export const instagram: Connector = {
     return { access: b.access_token, refresh: null, expiresAt: inSeconds(b.expires_in ?? 59 * 86_400) };
   },
 
-  async publish({ token, externalId, username, caption, settings, video, step, save }) {
+  async publish({ token, externalId, username, caption, settings, video, cover, step, save }) {
     const { shareToFeed } = instagramSettings.parse(settings);
     const profile = username ? `https://www.instagram.com/${username}/` : null;
 
@@ -78,6 +78,7 @@ export const instagram: Connector = {
       // A container is only a draft on Instagram's side; making a second one after a crash is harmless.
       const c = await ig<{ id: string }>(`${graph()}/${externalId}/media`, token, {
         media_type: "REELS", video_url: await video.publicUrl(), caption, share_to_feed: String(shareToFeed),
+        ...(cover && (cover.ms === null ? { cover_url: await cover.publicUrl() } : { thumb_offset: String(cover.ms) })),
       });
       return { kind: "wait", step: { containerId: c.id }, seconds: 45 };
     }

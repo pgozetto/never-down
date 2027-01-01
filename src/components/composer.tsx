@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CAPTION_LIMIT, MAX_VIDEO_BYTES, PLATFORM_NAME, type AccountRow } from "@/lib/schema";
 import { message, send, toLocalInput } from "./client";
+import { CoverPicker, type CoverChoice } from "./cover";
 
 type Creator = { nickname: string; privacy: string[]; maxSeconds: number; commentOff: boolean; duetOff: boolean; stitchOff: boolean };
 type Draft = {
@@ -52,6 +53,8 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
   const [creators, setCreators] = useState<Record<string, Creator | { error: string }>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cover, setCover] = useState<CoverChoice | null>(null);
+  const player = useRef<HTMLVideoElement>(null);
   const asked = useRef(new Set<string>());
   const preview = useRef<string | null>(null);
 
@@ -78,6 +81,7 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
     if (preview.current) URL.revokeObjectURL(preview.current);
     const url = (preview.current = URL.createObjectURL(file));
     const seconds = await readDuration(url);
+    setCover(null);
     setVideo({ id: null, url, name: file.name, seconds });
     if (!title) setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 120));
     setProgress(0);
@@ -122,6 +126,7 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
     if (p) return setError(p);
     setBusy(true); setError("");
     try {
+      await send(`/api/videos/${video!.id}/cover${cover?.ms != null ? `?ms=${cover.ms}` : ""}`, cover ? "PUT" : "DELETE", cover?.image);
       await send("/api/posts", "POST", {
         videoId: video!.id, title,
         reminders: reminders.map((a) => {
@@ -148,10 +153,12 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
         <label className={`drop${video ? " has" : ""}`} onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); if (progress === null) void pick(e.dataTransfer.files[0]); }}>
           <input type="file" accept="video/mp4,video/quicktime" disabled={progress !== null} onChange={(e) => pick(e.target.files?.[0])} />
-          {video ? <video src={video.url} muted playsInline controls /> : <span><b>Choose a video</b><br />or drop it here. MP4 or MOV.</span>}
+          {video ? <video ref={player} src={video.url} muted playsInline controls /> : <span><b>Choose a video</b><br />or drop it here. MP4 or MOV.</span>}
         </label>
         {progress !== null && <p role="status"><progress max={100} value={progress} /> {progress < 100 ? `Uploading ${progress}%` : "Checking the file"}</p>}
         {video?.id && <p className="muted">{video.name} is ready.</p>}
+        {video && <CoverPicker key={video.url} player={player} seconds={video.seconds} cover={cover} choose={setCover}
+          onTiktok={chosen.some((a) => a.platform === "tiktok" && a.mode === "auto")} onYoutube={chosen.some((a) => a.platform === "youtube" && a.mode === "auto")} />}
       </div>
 
       <div className="stack">

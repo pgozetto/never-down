@@ -64,10 +64,12 @@ dialog { border: 0; border-radius: 10px; padding: 24px; width: min(480px, calc(1
 
 .compose { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 600px); gap: 40px; justify-content: center; align-items: start; }
 .stage { position: sticky; top: 24px; display: grid; gap: 12px; }
-.drop { aspect-ratio: 9/16; max-height: 70vh; width: 100%; place-content: center; text-align: center; font-weight: 400; background: var(--paper); border: 2px dashed #a9b1c1; border-radius: 10px; cursor: pointer; overflow: hidden; position: relative; }
+.drop { aspect-ratio: 9/16; max-height: max(240px, calc(100vh - 440px)); width: 100%; place-content: center; text-align: center; font-weight: 400; background: var(--paper); border: 2px dashed #a9b1c1; border-radius: 10px; cursor: pointer; overflow: hidden; position: relative; }
 .drop:hover { border-color: var(--blue); } .drop.has { border: 0; background: var(--ink); }
 .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; } .drop:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
 .drop video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.cover { max-width: 140px; max-height: 180px; border-radius: 6px; border: 1px solid var(--line); display: block; }
+input[type=range] { padding: 0; min-height: 28px; border: 0; background: none; accent-color: var(--blue); } .filebutton { position: relative; } .filebutton input { position: absolute; inset: 0; opacity: 0; cursor: pointer; } .filebutton:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
 progress { width: 100%; accent-color: var(--blue); }
 fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; } legend { font-weight: 600; padding: 0 0 8px; }
 .target, .account { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 14px; }

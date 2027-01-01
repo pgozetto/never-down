@@ -4,7 +4,8 @@ import { connectors } from "./platforms";
 import { alertUser } from "./push";
 import { NeedsReconnect, PlatformRejected, type Step, type VideoSource } from "./platforms/types";
 import { PLATFORM_NAME, type Platform } from "./schema";
-import { downloadLink } from "./storage";
+import { downloadLink, readFile } from "./storage";
+import { cleanVideos } from "./cleanup";
 import { freshToken } from "./tokens";
 import { planWake } from "./wake";
 
@@ -12,7 +13,7 @@ type Job = { target_id: string; lease_token: string; step: Step; attempts: numbe
 type Target = {
   id: string; platform: Platform; caption: string; settings: unknown; scheduled_at: string; account_id: string;
   external_id: string; username: string | null; account_status: string; path: string; size_bytes: string; mime: string;
-  user_id: string; mode: "auto" | "reminder"; title: string;
+  cover_path: string | null; cover_ms: number | null; user_id: string; mode: "auto" | "reminder"; title: string;
 };
 
 export const RUN_MS = 240_000; // the route may run 300 s; the lease outlasts both
@@ -57,7 +58,8 @@ async function runJob(job: Job, deadline: number) {
   try {
     const [t] = await sql<Target>(
       `select t.id, t.platform, t.caption, t.settings, t.scheduled_at, t.account_id, a.external_id, a.username,
-         a.status as account_status, a.mode, t.user_id, p.title, v.path, v.size_bytes, v.mime
+         a.status as account_status, a.mode, t.user_id, p.title, v.path, v.size_bytes, v.mime,
+         v.cover_path, v.cover_ms
        from post_targets t join social_accounts a on a.id = t.account_id
          join posts p on p.id = t.post_id join videos v on v.id = p.video_id
        where t.id = $1`, [job.target_id]);
@@ -80,6 +82,7 @@ async function runJob(job: Job, deadline: number) {
       token: await freshToken(t.account_id, t.platform),
       externalId: t.external_id, username: t.username,
       caption: t.caption, settings: t.settings, video: videoSource(t), step,
+      cover: t.cover_path ? { ms: t.cover_ms, publicUrl: () => downloadLink(t.cover_path!, 2 * 3600), read: () => readFile(t.cover_path!) } : null,
       timeLeft: () => deadline - Date.now(),
       save: async (s) => {
         const [r] = await sql<{ ok: boolean }>("select save_job($1, $2, $3) as ok", [job.target_id, job.lease_token, s]);
@@ -92,7 +95,7 @@ async function runJob(job: Job, deadline: number) {
       return await settle("publishing", { seconds: outcome.seconds, progress: true });
     }
     if (outcome.kind === "review") return await settle("needs_review", { error: outcome.message });
-    return await settle("published", { externalId: outcome.externalId, url: outcome.url });
+    return await settle("published", { externalId: outcome.externalId, url: outcome.url, error: outcome.note });
   } catch (e) {
     if (e instanceof LostLease) return "lost";
     if (e instanceof NeedsReconnect) {
@@ -120,6 +123,7 @@ export async function tick(limit = 4) {
   const jobs = await sql<Job>("select * from claim_jobs($1, $2)", [limit, LEASE_SECONDS]);
   const results = await Promise.allSettled(jobs.map((j) => runJob(j, deadline)));
   await renewIdle();
+  await cleanVideos();
   await sql("delete from rate_limits where resets_at < now() - interval '1 day'");
   await planWake();
   return results.map((r) => (r.status === "fulfilled" ? r.value : "error"));

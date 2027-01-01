@@ -58,6 +58,13 @@ Sign up, confirm your email, scan the QR code with an authenticator app, save th
 - If a platform may have received a post but never confirmed it, the post is marked **Check your profile**. It is never sent again automatically.
 - Posts more than 6 hours late are marked as missed instead of going out at a strange time.
 
+## Covers and storage
+- A cover is a moment picked from the video or an uploaded image. The browser turns it into a JPEG under 2 MB.
+- YouTube gets the image (the channel needs a verified phone number). Instagram gets the moment or the image. TikTok accepts only a moment. Reminders show the cover on the post page.
+- A problem with a YouTube thumbnail never fails the post: the video is marked published, with a note.
+- Once a video is published or cancelled everywhere, its files are deleted. Failed posts and posts waiting for the user keep theirs. Uploads not scheduled within a day are deleted too. **Keep your own originals.**
+- Storage is any S3-compatible service, set with the `STORAGE_` variables. To move, the new service must be reachable over public HTTPS, because browsers and Instagram use it directly.
+
 ## Reminder mode
 - A platform without a connected account can still be scheduled. At the planned time the worker sends an alert to the user's devices and marks the post **Time to post**.
 - Tapping the alert opens `/post/<id>`: get the video, share it to the platform's app, paste the caption (already copied), and tap "I posted it".
@@ -74,7 +81,7 @@ Sign up, confirm your email, scan the QR code with an authenticator app, save th
 - Strict Content-Security-Policy, same-origin checks, script-proof session cookies and an activity log.
 
 ## Not included yet
-Billing, teams, email alerts for failed posts, automatic deletion of old videos, custom thumbnails, photo posts.
+Billing, teams, email alerts for failed posts, photo posts.
 
 ## Development
 ```bash
