@@ -17,7 +17,7 @@ export function AuthForms({ notice }: { notice: FormState }) {
   const [mode, setMode] = useState<Mode>("in");
   return (
     <div className="gate">
-      <p className="brand"><Wheel size={48} tile />Never Down</p>
+      <p className="brand"><Wheel size={56} look="tile" />Never Down</p>
       <h1>{mode === "in" ? "Plan the week. Then go train." : mode === "up" ? "Create your account" : "Reset your password"}</h1>
       <Note s={notice} />
       <CredentialForm key={mode} mode={mode} />
@@ -51,7 +51,7 @@ export function MfaStart() {
   const [s, run, busy] = useActionState<MfaSetup, FormData>(startMfa, {});
   return (
     <div className="gate">
-      <p className="brand"><Wheel size={48} tile />Never Down</p>
+      <p className="brand"><Wheel size={56} look="tile" />Never Down</p>
       <h1>Turn on two-step login</h1>
       {!s.qr ? <>
         <p>This app can post to your accounts, so a password alone is not enough. You need an authenticator app such as Google Authenticator.</p>
@@ -76,7 +76,7 @@ export function MfaCode() {
   const [backup, setBackup] = useState(false);
   return (
     <div className="gate">
-      <p className="brand"><Wheel size={48} tile />Never Down</p>
+      <p className="brand"><Wheel size={56} look="tile" />Never Down</p>
       <h1>{backup ? "Use a backup code" : "Enter your code"}</h1>
       <p>{backup ? "Type one of the codes you saved when you turned on two-step login." : "Open your authenticator app and type the 6-digit code."}</p>
       <CodeForm key={String(backup)} backup={backup} />
@@ -103,7 +103,7 @@ export function ResetForm({ token }: { token: string }) {
   const [s, run, busy] = useActionState<FormState, FormData>(resetPassword, {});
   return (
     <div className="gate">
-      <p className="brand"><Wheel size={48} tile />Never Down</p>
+      <p className="brand"><Wheel size={56} look="tile" />Never Down</p>
       <h1>Choose a new password</h1>
       <form action={run} className="stack">
         <input type="hidden" name="token" value={token} />

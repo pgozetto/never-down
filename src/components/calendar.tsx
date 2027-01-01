@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PLATFORM_NAME, type TargetRow } from "@/lib/schema";
 import { message, send, toLocalInput } from "./client";
+import { Loader } from "./wheel";
 
 type View = "month" | "week" | "day";
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -48,7 +49,7 @@ export function Calendar() {
     const t = setInterval(load, 30_000);
     return () => clearInterval(t);
   }, [load]);
-  if (!at) return null;
+  if (!at || (!items && !error)) return <Loader />;
 
   const days = range(view, at);
   const move = (n: number) => setAt(view === "month" ? new Date(at.getFullYear(), at.getMonth() + n, 1) : addDays(at, n * (view === "week" ? 7 : 1)));
