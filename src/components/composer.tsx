@@ -1,7 +1,8 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CAPTION_LIMIT, MAX_VIDEO_BYTES, PLATFORM_NAME, type AccountRow } from "@/lib/schema";
+import { CAPTION_LIMIT, MAX_VIDEO_BYTES, PLATFORM_NAME, byProfile, whoIs, type AccountRow } from "@/lib/schema";
 import { message, send, toLocalInput } from "./client";
 import { CoverPicker, type CoverChoice } from "./cover";
 
@@ -97,24 +98,30 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
 
   const chosen = accounts.filter((a) => drafts[a.id].on);
   const reminders = chosen.filter((a) => a.mode === "reminder");
+  // Names the account too when a platform has more than one.
+  const label = (a: AccountRow) => PLATFORM_NAME[a.platform] + (accounts.filter((x) => x.platform === a.platform).length > 1 ? ` (${whoIs(a)})` : "");
+  const toggle = (a: AccountRow, on: boolean) => {
+    edit(a.id, { on });
+    if (on && a.platform === "tiktok" && a.mode === "auto") loadCreator(a.id);
+  };
   const problem = (): string | null => {
     if (!video?.id) return "Add a video";
     if (!chosen.length) return "Choose where to post";
     for (const a of chosen) {
       const d = drafts[a.id];
-      if (!(d.at ?? when)) return `Choose a time for ${PLATFORM_NAME[a.platform]}`;
+      if (!(d.at ?? when)) return `Choose a time for ${label(a)}`;
       if (a.mode === "reminder") continue;
       if (a.platform === "tiktok" && a.mode === "auto") {
         const c = creators[a.id];
         if (!c || "error" in c) return "TikTok details are not loaded yet";
         if (video.seconds && video.seconds > c.maxSeconds) return `This TikTok account allows videos up to ${c.maxSeconds} seconds`;
-        if (!d.privacy) return "Choose who can view the TikTok video";
+        if (!d.privacy) return `Choose who can view the ${label(a)} video`;
         if (d.commercial && !d.ownBrand && !d.paid) return "Say what the TikTok video promotes";
         if (!d.consent) return "Accept TikTok's music terms to post there";
       }
       if (a.platform === "youtube") {
-        if (!d.ytPrivacy) return "Choose who can view the YouTube video";
-        if (!d.kids) return "Say whether the YouTube video is made for kids";
+        if (!d.ytPrivacy) return `Choose who can view the ${label(a)} video`;
+        if (!d.kids) return `Say whether the ${label(a)} video is made for kids`;
       }
     }
     return null;
@@ -169,15 +176,16 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
         <label>Date and time<input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required /></label>
 
         <fieldset><legend>Where to post</legend>
-          {accounts.map((a) => {
+          {byProfile(accounts).map((g) => <section key={g.name ?? ""} className="profile" aria-label={g.name ?? undefined}>
+          {g.name && <label className="check profilehead"><input type="checkbox" checked={g.accounts.every((a) => drafts[a.id].on)}
+            ref={(el) => { if (el) el.indeterminate = g.accounts.some((a) => drafts[a.id].on) && !g.accounts.every((a) => drafts[a.id].on); }}
+            onChange={(e) => g.accounts.forEach((a) => toggle(a, e.target.checked))} /> <b>{g.name}</b> <span className="muted">Select all</span></label>}
+          {g.accounts.map((a) => {
             const d = drafts[a.id];
             const text = d.caption ?? caption;
             return (
               <div key={a.id} className="target" data-platform={a.platform}>
-                <label className="check big"><input type="checkbox" checked={d.on} onChange={(e) => {
-                  edit(a.id, { on: e.target.checked });
-                  if (e.target.checked && a.platform === "tiktok" && a.mode === "auto") loadCreator(a.id);
-                }} /> {PLATFORM_NAME[a.platform]} <span className="muted">{a.mode === "reminder" ? "by reminder" : a.username ? `@${a.username}` : a.display_name}</span></label>
+                <label className="check big"><input type="checkbox" checked={d.on} onChange={(e) => toggle(a, e.target.checked)} /> {PLATFORM_NAME[a.platform]} <span className="muted">{a.mode === "reminder" ? "by reminder" : whoIs(a)}</span></label>
                 {d.on && <div className="stack inner">
                   {a.mode === "reminder" && <p className="muted">Your phone gets an alert at this time, and you post with a few taps.</p>}
                   {a.mode === "draft" && <p className="muted">At this time the video goes to your TikTok inbox. Open TikTok&apos;s notification, paste the caption, and choose who can view it there.</p>}
@@ -198,6 +206,8 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
               </div>
             );
           })}
+          </section>)}
+          {accounts.filter((a) => a.mode !== "reminder").length > 1 && <p className="muted"><Link href="/accounts#profiles">Organize accounts in profiles</Link></p>}
         </fieldset>
         {error && <p className="note bad" role="alert">{error}</p>}
         <button disabled={busy || progress !== null}>{busy ? "Scheduling" : "Schedule post"}</button>

@@ -95,6 +95,7 @@ export function Calendar() {
                 <button key={t.id} className="chip" data-platform={t.platform} data-status={t.status} onClick={() => setOpen(t)}>
                   <span className="chipmeta">{time(t.scheduled_at)} {PLATFORM_NAME[t.platform]}</span>
                   <span className="chiptitle">{t.posts.title}</span>
+                  {t.social_accounts.profile && <span className="chipwho">{t.social_accounts.profile}</span>}
                   {t.status !== "scheduled" && <span className="chipstatus">{STATUS[t.status]}</span>}
                 </button>
               ))}

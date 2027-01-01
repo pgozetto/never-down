@@ -6,7 +6,7 @@ import { requirePage } from "@/lib/session";
 export default async function DmPage() {
   const s = await requirePage();
   const [accounts, rules, log] = await Promise.all([
-    readAs<AccountRow>(s.userId, "select id, platform, username, display_name, avatar_url, status, mode from social_accounts where platform = 'instagram' and mode = 'auto' and status <> 'disconnected' order by created_at"),
+    readAs<AccountRow>(s.userId, "select id, platform, username, display_name, avatar_url, status, mode, profile from social_accounts where platform = 'instagram' and mode = 'auto' and status <> 'disconnected' order by created_at"),
     readAs<DmRule>(s.userId, `select r.id, r.account_id, r.words, r.message, r.reply, r.media_id, r.media_label, r.active, r.problem,
       (select count(*)::int from dm_messages d where d.rule_id = r.id and d.status = 'sent') as sent
       from dm_rules r join social_accounts a on a.id = r.account_id where a.status <> 'disconnected' order by r.created_at desc`),

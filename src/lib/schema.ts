@@ -82,12 +82,24 @@ export type TargetRow = {
   id: string; post_id: string; account_id: string; platform: Platform; caption: string;
   scheduled_at: string; status: "scheduled" | "publishing" | "ready" | "published" | "failed" | "needs_review" | "cancelled";
   error: string | null; external_url: string | null;
-  posts: { title: string }; social_accounts: { username: string | null; display_name: string | null; mode: AccountRow["mode"] };
+  posts: { title: string }; social_accounts: { username: string | null; display_name: string | null; mode: AccountRow["mode"]; profile: string | null };
 };
 export type AccountRow = {
   id: string; platform: Platform; username: string | null; display_name: string | null; avatar_url: string | null;
-  status: "active" | "needs_reconnect" | "disconnected"; mode: "auto" | "draft" | "reminder";
+  status: "active" | "needs_reconnect" | "disconnected"; mode: "auto" | "draft" | "reminder"; profile: string | null;
 };
+export const whoIs = (a: { username: string | null; display_name: string | null }) => (a.username ? `@${a.username}` : a.display_name ?? "");
+export const profilesOf = (accounts: AccountRow[]) =>
+  [...new Set(accounts.flatMap((a) => a.profile ?? []))].sort((a, b) => a.localeCompare(b));
+/** Accounts per profile, then those without one, then the platforms that work by reminder. */
+export function byProfile(accounts: AccountRow[]): { name: string | null; accounts: AccountRow[] }[] {
+  const named = profilesOf(accounts).map((name) => ({ name: name as string | null, accounts: accounts.filter((a) => a.profile === name) }));
+  const loose = accounts.filter((a) => !a.profile && a.mode !== "reminder");
+  const alerts = accounts.filter((a) => !a.profile && a.mode === "reminder");
+  // Headings help only when there is more than one group to tell apart.
+  if (!named.length) return [{ name: null, accounts }];
+  return [...named, { name: "Other accounts", accounts: loose }, { name: "By reminder", accounts: alerts }].filter((g) => g.accounts.length);
+}
 
 // ---- Auto DM
 export type DmRule = {

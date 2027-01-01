@@ -71,6 +71,9 @@ Sign up, confirm your email, scan the QR code with an authenticator app, save th
 - Alerts are standard Web Push and need no account anywhere. The key pair is derived from `TOKEN_ENCRYPTION_KEY`, so changing that key means turning alerts on again.
 - On iPhone and iPad (iOS 16.4 or later), alerts work only after adding the site to the Home Screen.
 
+## Profiles
+Accounts can be grouped by person or brand on the Accounts page. New post shows them in these groups, with one tick box for the whole group. A profile is only a name: each post still has its own caption, time and settings per account.
+
 ## Auto DM
 - When someone comments one of your words on Instagram, they get your message privately, and optionally a public answer. TikTok and YouTube offer no such function to apps.
 - Comments are read once a minute. Meta sends instant notifications only to apps that passed its review.

@@ -29,12 +29,16 @@ export const PATCH = api<Params>(async (req, s, p) => {
 export const PUT = api<Params>(async (req, s, p) => {
   const n = dmRuleSchema.parse(await req.json());
   const r = await find(s.userId, p.id);
-  if (n.accountId !== r.account_id) throw new UserError("To use another account, create a new Auto DM");
-  await checkWords(s.userId, r.account_id, n.mediaId, n.words, r.id);
-  // New words or posts count from now on, never for older comments.
-  await sql(`update dm_rules set words = $3, message = $4, reply = $5, media_id = $6, media_label = $7,
-       since = case when words = $3::text[] and media_id is not distinct from $6::text then since else now() end where id = $1 and user_id = $2`,
-    [r.id, s.userId, n.words, n.message, n.reply, n.mediaId, n.mediaId && n.mediaLabel]);
+  const moved = n.accountId !== r.account_id;
+  if (moved) await checkAccount(s.userId, n.accountId);
+  await checkWords(s.userId, n.accountId, n.mediaId, n.words, r.id);
+  // A new account, new words or new posts count from now on, never for older comments.
+  await sql(`update dm_rules set account_id = $8, words = $3, message = $4, reply = $5, media_id = $6, media_label = $7,
+       since = case when account_id = $8 and words = $3::text[] and media_id is not distinct from $6::text then since else now() end,
+       problem = case when account_id = $8 then problem end where id = $1 and user_id = $2`,
+    [r.id, s.userId, n.words, n.message, n.reply, n.mediaId, n.mediaId && n.mediaLabel, n.accountId]);
+  // The old account's comments cannot be answered by the new one.
+  if (moved) await sql("delete from dm_messages where rule_id = $1 and user_id = $2 and status in ('waiting', 'sending')", [r.id, s.userId]);
   await audit(s.userId, "dm.changed", { words: n.words });
   await planDms();
 });

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { PLATFORMS, PLATFORM_NAME, type AccountRow, type Platform } from "@/lib/schema";
 import { Alerts } from "./alerts";
 import { message, send } from "./client";
+import { Profiles } from "./profiles";
 
 const HINT: Record<Platform, string> = {
   instagram: "Log in with Instagram or Facebook, then select your business portfolio and your Instagram account. It must be a creator or business account.",
@@ -76,6 +77,7 @@ export function Accounts({ accounts, ready, draftPlatforms, notice, pushKey }: {
           </section>
         );
       })}
+      {accounts.length > 1 && <Profiles accounts={accounts} />}
       {ready.length > 0 && <p className="muted">You log in on the platform&apos;s own page. Never Down never sees your social media passwords.</p>}
     </div>
   );

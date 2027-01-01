@@ -41,9 +41,10 @@ export function AutoDm({ accounts, rules, log }: { accounts: AccountRow[]; rules
             <div className="words">{r.words.map((w) => <span key={w}>{w}</span>)}</div>
             <b className={r.active ? "oktext" : "muted"}>{r.active ? "On" : "Off"}</b>
           </div>
+          <p><b>@{accounts.find((a) => a.id === r.account_id)?.username}</b></p>
           <p className="dmtext">{r.message}</p>
           <p className="muted">{r.media_id ? `Only on: ${r.media_label || "one post"}` : "On your newest 50 posts"}
-            {accounts.length > 1 && `, @${accounts.find((a) => a.id === r.account_id)?.username}`}. {r.sent} sent.</p>
+            . {r.sent} sent.</p>
           <div className="row">
             <button className="secondary" disabled={busy} onClick={() => act(() => send(`/api/dm/${r.id}`, "PATCH", { active: !r.active }))}>{r.active ? "Turn off" : "Turn on"}</button>
             <button className="secondary" disabled={busy || !ready.length} onClick={() => setEditing(r)}>Edit</button>
@@ -63,7 +64,7 @@ export function AutoDm({ accounts, rules, log }: { accounts: AccountRow[]; rules
 }
 
 function Editor({ rule, accounts, done, cancel }: { rule: DmRule | null; accounts: AccountRow[]; done: () => void; cancel: () => void }) {
-  const [account, setAccount] = useState(rule?.account_id ?? accounts[0].id);
+  const [account, setAccount] = useState(accounts.find((a) => a.id === rule?.account_id)?.id ?? accounts[0].id);
   const [words, setWords] = useState(rule?.words.join(", ") ?? "");
   const [text, setText] = useState(rule?.message ?? "");
   const [reply, setReply] = useState(rule?.reply ?? "");
@@ -90,8 +91,9 @@ function Editor({ rule, accounts, done, cancel }: { rule: DmRule | null; account
   return (
     <form className="account stack" onSubmit={save}>
       <h2>{rule ? "Edit Auto DM" : "New Auto DM"}</h2>
-      {accounts.length > 1 && !rule && <label>Instagram account<select value={account} onChange={(e) => { setAccount(e.target.value); setPost(null); if (one) load(e.target.value); }}>
-        {accounts.map((a) => <option key={a.id} value={a.id}>@{a.username}</option>)}</select></label>}
+      <label>Instagram account<select name="account" value={account} onChange={(e) => { setAccount(e.target.value); setPost(null); if (one) load(e.target.value); }}>
+        {accounts.map((a) => <option key={a.id} value={a.id}>@{a.username}{a.profile && ` (${a.profile})`}</option>)}</select>
+        <small>This Auto DM works only on this account. <Link href="/accounts">Connect another account</Link></small></label>
       <label>When a comment has one of these words<input name="words" required value={words} placeholder="grupo, chat" autoCapitalize="none" onChange={(e) => setWords(e.target.value)} />
         <small>Separate words with commas. Capital letters and accents do not matter.</small></label>
       <label>Send this message<textarea name="message" required rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Oss! Here is the link to the group: https://" />
