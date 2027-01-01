@@ -60,6 +60,8 @@ cd deploy/home
 docker compose up -d --build
 ```
 
+To try it first without a domain, run `./setup.sh test` instead. The app then opens at `http://app.localhost:8080` on the same computer.
+
 `setup.sh` asks three questions and writes `.env` with new keys. Keep a copy of that file somewhere safe. To update, run `git pull` and the last command again.
 
 ## How publishing works

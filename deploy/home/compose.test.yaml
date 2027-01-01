@@ -1,0 +1,4 @@
+# Used by "./setup.sh test": opens in a browser on this computer only, without a domain.
+services:
+  web:
+    ports: !override ["8080:8080"]
