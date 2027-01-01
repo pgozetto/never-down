@@ -65,6 +65,10 @@ Sign up, confirm your email, scan the QR code with an authenticator app, save th
 - Once a video is published or cancelled everywhere, its files are deleted. Failed posts and posts waiting for the user keep theirs. Uploads not scheduled within a day are deleted too. **Keep your own originals.**
 - Storage is any S3-compatible service, set with the `STORAGE_` variables. To move, the new service must be reachable over public HTTPS, because browsers and Instagram use it directly.
 
+Nothing stays longer than 30 days after its last planned time. If a post failed or was never finished by then, its video is deleted and the calendar says so. A video that is still waiting for its time is kept, however far ahead it is planned.
+
+Long videos (over 15 minutes, or horizontal and over 3 minutes) can only go to YouTube.
+
 ## Reminder mode
 - A platform without a connected account can still be scheduled. At the planned time the worker sends an alert to the user's devices and marks the post **Time to post**.
 - Tapping the alert opens `/post/<id>`: get the video, share it to the platform's app, paste the caption (already copied), and tap "I posted it".

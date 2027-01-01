@@ -45,7 +45,7 @@ export default function Privacy() {
         <li>Disconnect an account on the Accounts page and its access keys are deleted at once. Its scheduled posts are cancelled.</li>
         <li>The list of people who received an Auto DM is deleted after 90 days, or at once when you delete the rule.</li>
         <li>Turn off alerts or sign out on a device, and its alert address is deleted.</li>
-        <li>A video file and its cover are deleted from Never Down once the video is posted, or cancelled, everywhere you planned it. If a post fails, the file stays until you post or remove it. Uploads you never schedule are deleted after about a day.</li>
+        <li>A video file and its cover are deleted from Never Down once the video is posted, or cancelled, everywhere you planned it. If a post fails, the file stays until you post or remove it, and for 30 days at most. Uploads you never schedule are deleted after about a day.</li>
         <li>Everything else is kept while you have an account.</li>
         <li>To delete your account with all its videos and data, {contact
           ? <>write to <a href={`mailto:${contact}`}>{contact}</a> from the email you signed up with. It is done within 30 days.</>

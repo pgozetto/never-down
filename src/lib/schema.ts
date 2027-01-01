@@ -6,6 +6,14 @@ export type Platform = (typeof PLATFORMS)[number];
 export const PLATFORM_NAME: Record<Platform, string> = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube" };
 export const CAPTION_LIMIT: Record<Platform, number> = { instagram: 2200, tiktok: 2200, youtube: 5000 };
 export const MAX_VIDEO_BYTES = 4 * 1024 ** 3;
+const MAX_INSTAGRAM_BYTES = 300_000_000; // Meta's limit for Reels
+export type Measured = { seconds: number | null; bytes: number; width?: number; height?: number };
+/** Long videos go to YouTube only: anything over 15 minutes, or a horizontal video over 3 minutes. */
+export const isLong = (v: Measured) => (v.seconds ?? 0) > 900 || ((v.seconds ?? 0) > 180 && (v.width ?? 0) > (v.height ?? 0));
+/** Why this video cannot go to a platform, or null. */
+export const notFor = (platform: Platform, v: Measured, byHand = false) =>
+  platform === "youtube" ? null : isLong(v) ? "Long videos go to YouTube only"
+    : platform === "instagram" && !byHand && v.bytes > MAX_INSTAGRAM_BYTES ? "Instagram accepts videos up to 300 MB" : null;
 export const MAX_COVER_BYTES = 2_000_000; // the limit in YouTube's documentation
 
 export const TIKTOK_PRIVACY = ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"] as const;

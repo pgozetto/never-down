@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CAPTION_LIMIT, PLATFORM_NAME, byProfile, whoIs, type AccountRow } from "@/lib/schema";
-import { addVideo, message, readDuration, send, toLocalInput, videoProblem } from "./client";
+import { CAPTION_LIMIT, PLATFORM_NAME, byProfile, isLong, notFor, whoIs, type AccountRow, type Measured } from "@/lib/schema";
+import { addVideo, measure, message, send, toLocalInput, videoProblem } from "./client";
 import { CoverPicker, type CoverChoice } from "./cover";
 
 type Creator = { nickname: string; privacy: string[]; maxSeconds: number; commentOff: boolean; duetOff: boolean; stitchOff: boolean };
@@ -24,7 +24,7 @@ const PRIVACY: Record<string, string> = {
 
 export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; alertsOn: boolean; at: string | null }) {
   const router = useRouter();
-  const [video, setVideo] = useState<{ id: string | null; url: string; name: string; seconds: number | null } | null>(null);
+  const [video, setVideo] = useState<{ id: string | null; url: string; name: string } & Measured | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
@@ -60,18 +60,20 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
     if (wrong) return setError(wrong);
     if (preview.current) URL.revokeObjectURL(preview.current);
     const url = (preview.current = URL.createObjectURL(file));
-    const seconds = await readDuration(url);
+    const size = { ...(await measure(url)), bytes: file.size };
     setCover(null);
-    setVideo({ id: null, url, name: file.name, seconds });
+    setVideo({ id: null, url, name: file.name, ...size });
     if (!title) setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 120));
     setProgress(0);
     try {
-      setVideo({ id: await addVideo(file, seconds, setProgress), url, name: file.name, seconds });
+      setVideo({ id: await addVideo(file, size.seconds, setProgress), url, name: file.name, ...size });
     } catch (e) { setVideo(null); setError(message(e)); }
     setProgress(null);
   };
 
-  const chosen = accounts.filter((a) => drafts[a.id].on);
+  const refused = (a: AccountRow) => video && notFor(a.platform, video, a.mode === "reminder");
+  const isOn = (a: AccountRow) => drafts[a.id].on && !refused(a);
+  const chosen = accounts.filter(isOn);
   const reminders = chosen.filter((a) => a.mode === "reminder");
   // Names the account too when a platform has more than one.
   const label = (a: AccountRow) => PLATFORM_NAME[a.platform] + (accounts.filter((x) => x.platform === a.platform).length > 1 ? ` (${whoIs(a)})` : "");
@@ -151,17 +153,19 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
         <label>Date and time<input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required /></label>
 
         <fieldset><legend>Where to post</legend>
-          {byProfile(accounts).map((g) => <section key={g.name ?? ""} className="profile" aria-label={g.name ?? undefined}>
-          {g.name && <label className="check profilehead"><input type="checkbox" checked={g.accounts.every((a) => drafts[a.id].on)}
-            ref={(el) => { if (el) el.indeterminate = g.accounts.some((a) => drafts[a.id].on) && !g.accounts.every((a) => drafts[a.id].on); }}
-            onChange={(e) => g.accounts.forEach((a) => toggle(a, e.target.checked))} /> <b>{g.name}</b> <span className="muted">Select all</span></label>}
+          {video && isLong(video) && <p className="note">This is a long video, so it can only go to YouTube.</p>}
+          {byProfile(accounts).map((g) => { const open = g.accounts.filter((a) => !refused(a)); return <section key={g.name ?? ""} className="profile" aria-label={g.name ?? undefined}>
+          {g.name && <label className="check profilehead"><input type="checkbox" disabled={!open.length} checked={open.length > 0 && open.every(isOn)}
+            ref={(el) => { if (el) el.indeterminate = open.some(isOn) && !open.every(isOn); }}
+            onChange={(e) => open.forEach((a) => toggle(a, e.target.checked))} /> <b>{g.name}</b> <span className="muted">Select all</span></label>}
           {g.accounts.map((a) => {
             const d = drafts[a.id];
             const text = d.caption ?? caption;
             return (
               <div key={a.id} className="target" data-platform={a.platform}>
-                <label className="check big"><input type="checkbox" checked={d.on} onChange={(e) => toggle(a, e.target.checked)} /> {PLATFORM_NAME[a.platform]} <span className="muted">{a.mode === "reminder" ? "by reminder" : whoIs(a)}</span></label>
-                {d.on && <div className="stack inner">
+                <label className="check big"><input type="checkbox" checked={isOn(a)} disabled={!!refused(a)} onChange={(e) => toggle(a, e.target.checked)} /> {PLATFORM_NAME[a.platform]} <span className="muted">{a.mode === "reminder" ? "by reminder" : whoIs(a)}</span></label>
+                {refused(a) && <p className="muted">{refused(a)}</p>}
+                {isOn(a) && <div className="stack inner">
                   {a.mode === "reminder" && <p className="muted">Your phone gets an alert at this time, and you post with a few taps.</p>}
                   {a.mode === "draft" && <p className="muted">At this time the video goes to your TikTok inbox. Open TikTok&apos;s notification, paste the caption, and choose who can view it there.</p>}
                   {a.mode === "reminder" && a.platform === "youtube" && <label>YouTube title<input value={d.ytTitle} placeholder={title.slice(0, 100)} maxLength={100}
@@ -181,7 +185,7 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
               </div>
             );
           })}
-          </section>)}
+          </section>; })}
           {accounts.filter((a) => a.mode !== "reminder").length > 1 && <p className="muted"><Link href="/accounts#profiles">Organize accounts in profiles</Link></p>}
         </fieldset>
         {error && <p className="note bad" role="alert">{error}</p>}

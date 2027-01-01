@@ -20,11 +20,11 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const toLocalInput = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-export const readDuration = (url: string) => new Promise<number | null>((done) => {
+export const measure = (url: string) => new Promise<{ seconds: number | null; width: number; height: number }>((done) => {
   const v = document.createElement("video");
   v.preload = "metadata";
-  v.onloadedmetadata = () => done(Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null);
-  v.onerror = () => done(null);
+  v.onloadedmetadata = () => done({ seconds: Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null, width: v.videoWidth, height: v.videoHeight });
+  v.onerror = () => done({ seconds: null, width: 0, height: 0 });
   v.src = url;
 });
 

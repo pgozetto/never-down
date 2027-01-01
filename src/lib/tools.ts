@@ -74,7 +74,7 @@ export function toolsFor(userId: string) {
   tool("add_video_from_link", "Add a video from a link", "Copies a video the user gave a link to. It must be a public https link straight to an MP4 or MOV file, up to 1 GB, not a page that shows the video.", "add",
     { link: z.string().max(4000) }, async (a) => ({ video_id: (await fetchVideo(userId, a.link)).id, ready: true }));
 
-  tool("schedule_post", "Schedule a post", "Posts one video on one or more accounts at a time, or now. Ask the user to confirm the accounts, time, caption and who can view it first.", "change", {
+  tool("schedule_post", "Schedule a post", "Posts one video on one or more accounts at a time, or now. Long videos (over 15 minutes, or horizontal and over 3 minutes) go to YouTube only. Ask the user to confirm the accounts, time, caption and who can view it first.", "change", {
     video_id: z.uuid(), name: z.string().trim().min(1).max(120).describe("A name for the calendar"), time: at,
     accounts: z.array(z.strictObject({ id: z.uuid(), caption: z.string().max(5000).describe("Caption, or the YouTube description") })).min(1).max(20),
     youtube: z.strictObject({

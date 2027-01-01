@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { answerClaude, disconnectClaude, type FormState } from "@/app/actions";
-import { addVideo, message, readDuration, videoProblem } from "./client";
+import { addVideo, measure, message, videoProblem } from "./client";
 import { LocalTime } from "./time";
 
 export function ConnectForm({ challenge }: { challenge: string }) {
@@ -57,7 +57,7 @@ function SendVideo() {
     setProgress(0);
     const url = URL.createObjectURL(file);
     try {
-      await addVideo(file, await readDuration(url), setProgress);
+      await addVideo(file, (await measure(url)).seconds, setProgress);
       setDone(file.name);
     } catch (e) { setError(message(e)); }
     URL.revokeObjectURL(url);
