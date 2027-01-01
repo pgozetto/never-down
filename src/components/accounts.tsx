@@ -7,14 +7,14 @@ import { Alerts } from "./alerts";
 import { message, send } from "./client";
 
 const HINT: Record<Platform, string> = {
-  instagram: "Log in and tap Allow. Your Instagram must be a creator or business account, which is free to switch to in its settings.",
-  tiktok: "Log in and tap Authorize.",
+  instagram: "Log in with Instagram or Facebook, then select your business portfolio and your Instagram account. It must be a creator or business account.",
+  tiktok: "Log in and tap Authorize. Never Down sends each video to your TikTok inbox, and you finish the post there.",
   youtube: "Choose your Google account and tick every box it shows.",
 };
 
-export function Accounts({ accounts, ready, notice, pushKey }: {
+export function Accounts({ accounts, ready, draftPlatforms, notice, pushKey }: {
   pushKey: string;
-  accounts: AccountRow[]; ready: Platform[]; notice: { bad: boolean; text: string } | null }) {
+  accounts: AccountRow[]; ready: Platform[]; draftPlatforms: Platform[]; notice: { bad: boolean; text: string } | null }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,10 +61,11 @@ export function Accounts({ accounts, ready, notice, pushKey }: {
                     {opening === p ? `Opening ${PLATFORM_NAME[p]}…` : mine.length ? "Add another" : `Connect ${PLATFORM_NAME[p]}`}</button>
                 : <span className="muted">Posts by reminder</span>}
             </div>
-            {ready.includes(p) && !mine.length && <p className="muted">{HINT[p]}</p>}
+            {ready.includes(p) && !mine.length && <p className="muted">{p === "tiktok" && !draftPlatforms.includes(p) ? "Log in and tap Authorize." : HINT[p]}</p>}
             {mine.map((a) => (
               <div key={a.id} className="row spread">
                 <span>{a.username ? `@${a.username}` : a.display_name}
+                  {a.mode === "draft" && <span className="muted"> Sends drafts to your inbox</span>}
                   {a.status === "needs_reconnect" && <strong className="badtext"> Login expired</strong>}</span>
                 <span className="row">
                   {a.status === "needs_reconnect" && <button disabled={waiting} onClick={() => connect(p)}>Reconnect</button>}

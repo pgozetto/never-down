@@ -24,6 +24,9 @@ export const tiktokSettings = z
   })
   .refine((s) => !(s.paidPartnership && s.privacy === "SELF_ONLY"), "A paid partnership cannot be private on TikTok");
 
+/** A draft carries no choices: they are made in TikTok. */
+const tiktokDraftSettings = z.strictObject({ draft: z.literal(true) });
+
 export const youtubeSettings = z.object({
   title: z.string().trim().min(1, "Add a YouTube title").max(100, "The YouTube title can have up to 100 characters")
     .regex(/^[^<>]*$/, "The YouTube title cannot contain < or >"),
@@ -38,7 +41,7 @@ const caption = (p: Platform) =>
 
 export const targetSchema = z.discriminatedUnion("platform", [
   z.object({ ...base, platform: z.literal("instagram"), caption: caption("instagram"), settings: instagramSettings }),
-  z.object({ ...base, platform: z.literal("tiktok"), caption: caption("tiktok"), settings: tiktokSettings }),
+  z.object({ ...base, platform: z.literal("tiktok"), caption: caption("tiktok"), settings: z.union([tiktokDraftSettings, tiktokSettings]) }),
   z.object({
     ...base, platform: z.literal("youtube"), settings: youtubeSettings,
     caption: caption("youtube")
@@ -82,5 +85,5 @@ export type TargetRow = {
 };
 export type AccountRow = {
   id: string; platform: Platform; username: string | null; display_name: string | null; avatar_url: string | null;
-  status: "active" | "needs_reconnect" | "disconnected"; mode: "auto" | "reminder";
+  status: "active" | "needs_reconnect" | "disconnected"; mode: "auto" | "draft" | "reminder";
 };

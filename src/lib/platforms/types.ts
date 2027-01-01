@@ -19,7 +19,7 @@ export type VideoSource = {
 export type Cover = { ms: number | null; publicUrl: () => Promise<string>; read: () => Promise<Uint8Array<ArrayBuffer>> };
 
 export type PublishContext = {
-  token: string; externalId: string; username: string | null;
+  token: string; mode: "auto" | "draft"; externalId: string; username: string | null;
   caption: string; settings: unknown; video: VideoSource; cover: Cover | null; step: Step;
   save: (step: Step) => Promise<void>;
   timeLeft: () => number;
@@ -28,6 +28,8 @@ export type PublishContext = {
 export type Outcome =
   | { kind: "wait"; step: Step; seconds: number }
   | { kind: "done"; externalId: string | null; url: string | null; /** Posted, but something small went wrong. */ note?: string }
+  /** Delivered, and the user must finish it in the platform's own app. */
+  | { kind: "handoff" }
   /** The platform may or may not have posted it. Never retried automatically. */
   | { kind: "review"; message: string };
 
@@ -40,7 +42,9 @@ export type Connector = {
   platform: Platform;
   configured: () => boolean;
   authorizeUrl: (a: { state: string; challenge: string; redirectUri: string }) => string;
-  exchange: (a: { code: string; verifier: string; redirectUri: string }) => Promise<{ tokens: Tokens; identity: Identity }>;
+  exchange: (a: { code: string; verifier: string; redirectUri: string }) => Promise<{ tokens: Tokens; identities: Identity[] }>; // one login can cover several accounts
+  /** How a newly connected account posts. */
+  mode?: () => "auto" | "draft";
   /** Refresh once fewer than this many seconds are left. */
   refreshMargin: number;
   refresh: (t: Tokens) => Promise<Tokens>;

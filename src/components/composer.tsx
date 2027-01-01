@@ -104,7 +104,7 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
       const d = drafts[a.id];
       if (!(d.at ?? when)) return `Choose a time for ${PLATFORM_NAME[a.platform]}`;
       if (a.mode === "reminder") continue;
-      if (a.platform === "tiktok") {
+      if (a.platform === "tiktok" && a.mode === "auto") {
         const c = creators[a.id];
         if (!c || "error" in c) return "TikTok details are not loaded yet";
         if (video.seconds && video.seconds > c.maxSeconds) return `This TikTok account allows videos up to ${c.maxSeconds} seconds`;
@@ -134,9 +134,9 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
           return { platform: a.platform, caption: d.caption ?? caption, scheduledAt: new Date(d.at ?? when).toISOString(),
             title: a.platform === "youtube" ? d.ytTitle || title.slice(0, 100) : "" };
         }),
-        targets: chosen.filter((a) => a.mode === "auto").map((a) => {
+        targets: chosen.filter((a) => a.mode !== "reminder").map((a) => {
           const d = drafts[a.id];
-          const settings = a.platform === "instagram" ? { shareToFeed: d.shareToFeed }
+          const settings = a.mode === "draft" ? { draft: true } : a.platform === "instagram" ? { shareToFeed: d.shareToFeed }
             : a.platform === "youtube" ? { title: d.ytTitle || title.slice(0, 100), privacy: d.ytPrivacy, madeForKids: d.kids === "yes", aiGenerated: d.ai }
             : { privacy: d.privacy, comment: d.comment, duet: d.duet, stitch: d.stitch,
                 ownBrand: d.commercial && d.ownBrand, paidPartnership: d.commercial && d.paid, aiGenerated: d.ai, consent: d.consent };
@@ -180,6 +180,7 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
                 }} /> {PLATFORM_NAME[a.platform]} <span className="muted">{a.mode === "reminder" ? "by reminder" : a.username ? `@${a.username}` : a.display_name}</span></label>
                 {d.on && <div className="stack inner">
                   {a.mode === "reminder" && <p className="muted">Your phone gets an alert at this time, and you post with a few taps.</p>}
+                  {a.mode === "draft" && <p className="muted">At this time the video goes to your TikTok inbox. Open TikTok&apos;s notification, paste the caption, and choose who can view it there.</p>}
                   {a.mode === "reminder" && a.platform === "youtube" && <label>YouTube title<input value={d.ytTitle} placeholder={title.slice(0, 100)} maxLength={100}
                     onChange={(e) => edit(a.id, { ytTitle: e.target.value })} /></label>}
                   {a.mode === "auto" && a.platform === "youtube" && <Youtube d={d} fallback={title.slice(0, 100)} edit={(p) => edit(a.id, p)} />}

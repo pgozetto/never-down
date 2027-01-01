@@ -112,6 +112,7 @@ function Detail({ t, close, changed }: { t: TargetRow; close: () => void; change
   const [at, setAt] = useState(toLocalInput(new Date(t.scheduled_at)));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const sentDraft = t.social_accounts.mode === "draft" && t.status === "ready"; // a new time would send it twice
   useEffect(() => { ref.current?.showModal(); }, []);
   const act = async (body: object) => {
     setBusy(true); setError("");
@@ -125,12 +126,12 @@ function Detail({ t, close, changed }: { t: TargetRow; close: () => void; change
       {t.error && <p className={`note${t.status === "published" ? "" : " bad"}`}>{t.error}</p>}
       {t.caption && <p className="caption">{t.caption}</p>}
       {t.external_url && <p><a href={t.external_url} target="_blank" rel="noreferrer">Open on {PLATFORM_NAME[t.platform]}</a></p>}
-      {t.social_accounts.mode === "reminder" && (t.status === "scheduled" || t.status === "ready") &&
-        <Link className={`button${t.status === "ready" ? "" : " secondary"}`} href={`/post/${t.id}`}>Post it now</Link>}
+      {((t.social_accounts.mode === "reminder" && t.status === "scheduled") || (t.social_accounts.mode !== "auto" && t.status === "ready")) &&
+        <Link className={`button${t.status === "ready" ? "" : " secondary"}`} href={`/post/${t.id}`}>{t.social_accounts.mode === "draft" ? "Finish this post" : "Post it now"}</Link>}
       {(t.status === "scheduled" || t.status === "ready") && <>
-        <label>Date and time<input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>
+        {!sentDraft && <label>Date and time<input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></label>}
         <div className="row">
-          <button className={t.status === "ready" ? "secondary" : ""} disabled={busy || !at} onClick={() => act({ action: "reschedule", at: new Date(at).toISOString() })}>Save new time</button>
+          {!sentDraft && <button className={t.status === "ready" ? "secondary" : ""} disabled={busy || !at} onClick={() => act({ action: "reschedule", at: new Date(at).toISOString() })}>Save new time</button>}
           <button className="secondary" disabled={busy} onClick={() => act({ action: "cancel" })}>Cancel this post</button>
         </div>
       </>}

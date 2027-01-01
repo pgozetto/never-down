@@ -7,7 +7,7 @@ import { LocalTime } from "./time";
 
 export type PostNowData = {
   id: string; platform: Platform; caption: string; status: TargetRow["status"]; scheduled_at: string;
-  title: string; video_title: string | null; filename: string; mime: string; size: number; coverUrl: string | null;
+  title: string; video_title: string | null; filename: string; mime: string; size: number; coverUrl: string | null; mode: "draft" | "reminder";
 };
 /** Where a video is posted from a browser. */
 const UPLOAD_PAGE: Record<Platform, string> = {
@@ -38,6 +38,8 @@ export function PostNow({ t }: { t: PostNowData }) {
   const [shared, setShared] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [byHand, setByHand] = useState(false);
+  const draft = t.mode === "draft";
   const preview = useRef<string | null>(null);
 
   useEffect(() => {
@@ -85,10 +87,16 @@ export function PostNow({ t }: { t: PostNowData }) {
   const openLink = <a className="button secondary" href={UPLOAD_PAGE[t.platform]} target="_blank" rel="noreferrer">Open {name}</a>;
   return (
     <div className="narrow" data-platform={t.platform}>
-      <div><h1>Post on {name}</h1><p className="muted">{t.title}, planned for <LocalTime iso={t.scheduled_at} /></p></div>
+      <div><h1>{draft ? "Finish your post" : "Post"} on {name}</h1><p className="muted">{t.title}, planned for <LocalTime iso={t.scheduled_at} /></p></div>
 
-      <section className="account">
-        <h2>1. {canShare ? "Share the video" : "Save the video"}</h2>
+      {draft && <section className="account">
+        <h2>1. Open the draft in TikTok</h2>
+        <p>Your video is already in TikTok. Open the app, go to <b>Inbox</b> and tap the notification about your video.</p>
+        {!byHand && <button className="link" onClick={() => setByHand(true)}>I can&apos;t find the notification</button>}
+      </section>}
+
+      {(!draft || byHand) && <section className="account">
+        <h2>{draft ? "Or post it yourself: " : "1. "}{canShare ? "Share the video" : "Save the video"}</h2>
         {file && <video className="ready" src={preview.current!} controls playsInline muted />}
         {progress !== null && <p role="status"><progress max={100} value={progress} /> Loading {progress}%</p>}
         {canShare && !file && <button disabled={progress !== null} onClick={getVideo}>Get the video</button>}
@@ -96,7 +104,7 @@ export function PostNow({ t }: { t: PostNowData }) {
           <p className="muted">Choose {name} in the menu.{t.caption && " Your caption is copied at the same time, so you can paste it there."}</p></>}
         {canShare === false && <div className="row"><button onClick={download}>Save the video</button>{openLink}</div>}
         {canShare && <button className="link" onClick={download}>Save the video instead</button>}
-      </section>
+      </section>}
 
       {t.coverUrl && <section className="account">
         <h2>Your cover</h2>
@@ -116,8 +124,8 @@ export function PostNow({ t }: { t: PostNowData }) {
       {shared && <p className="note" role="status">When it is posted on {name}, tap “I posted it”.</p>}
       <div className="row">
         <button disabled={busy} onClick={() => change({ action: "mark_published" })}>I posted it</button>
-        <button className="secondary" disabled={busy}
-          onClick={() => change({ action: "reschedule", at: new Date(Date.now() + 3_600_000).toISOString() })}>Remind me in 1 hour</button>
+        {!draft && <button className="secondary" disabled={busy}
+          onClick={() => change({ action: "reschedule", at: new Date(Date.now() + 3_600_000).toISOString() })}>Remind me in 1 hour</button>}
       </div>
     </div>
   );

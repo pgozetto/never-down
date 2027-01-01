@@ -4,6 +4,12 @@ import { tiktokSettings } from "../schema";
 import { call, form, inSeconds, NeedsReconnect, PlatformRejected, type Connector, type Tokens } from "./types";
 
 const API = "https://open.tiktokapis.com/v2";
+/**
+ * TikTok lets an app publish directly, and publicly, only after an audit that tools for private use cannot pass.
+ * Until then videos go to the user's TikTok inbox as drafts, which they can post publicly themselves.
+ */
+const directPost = () => process.env.TIKTOK_DIRECT_POST === "true";
+const scope = () => (directPost() ? "video.publish" : "video.upload");
 const CHUNK = 10 * 1024 * 1024;
 
 /** Chunks are 5–64 MB and the last one takes the remainder. */
@@ -15,6 +21,8 @@ export function chunkPlan(size: number) {
 const REASONS: Record<string, string> = {
   unaudited_client_can_only_post_to_private_accounts:
     "TikTok has not audited this app yet. Until it does, set the TikTok account to private and choose “Only me”.",
+  spam_risk_too_many_pending_share:
+    "You have 5 TikTok drafts from the last 24 hours that are not posted yet. Post or discard them in TikTok, then try again.",
   spam_risk_too_many_posts: "TikTok's daily limit for posts made through apps was reached",
   spam_risk_user_banned_from_posting: "TikTok is blocking this account from posting",
   privacy_level_option_mismatch: "That privacy choice is not available on this TikTok account",
@@ -64,18 +72,19 @@ async function tokenCall(params: Record<string, string>): Promise<Tokens & { sco
 
 export const tiktok: Connector = {
   platform: "tiktok",
+  mode: () => (directPost() ? "auto" : "draft"),
   configured: () => !!(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET),
 
   authorizeUrl: ({ state, redirectUri }) =>
     "https://www.tiktok.com/v2/auth/authorize/?" +
     new URLSearchParams({
       client_key: env("TIKTOK_CLIENT_KEY"), redirect_uri: redirectUri, response_type: "code",
-      scope: "user.info.basic,video.publish", state,
+      scope: `user.info.basic,${scope()}`, state,
     }),
 
   async exchange({ code, redirectUri }) {
-    const { scope, ...tokens } = await tokenCall({ grant_type: "authorization_code", code, redirect_uri: redirectUri });
-    if (!scope.includes("video.publish")) throw new PlatformRejected("Allow posting when TikTok asks");
+    const { scope: granted, ...tokens } = await tokenCall({ grant_type: "authorization_code", code, redirect_uri: redirectUri });
+    if (!granted.includes(scope())) throw new PlatformRejected("Allow posting when TikTok asks");
     const res = await call(`${API}/user/info/?fields=open_id,avatar_url,display_name`,
       { headers: { Authorization: `Bearer ${tokens.access}` } });
     const u = ((await res.json()) as {
@@ -83,7 +92,7 @@ export const tiktok: Connector = {
     if (!u) throw new PlatformRejected("TikTok did not return the profile");
     return {
       tokens,
-      identity: { externalId: u.open_id, username: null, displayName: u.display_name ?? null, avatarUrl: u.avatar_url ?? null },
+      identities: [{ externalId: u.open_id, username: null, displayName: u.display_name ?? null, avatarUrl: u.avatar_url ?? null }],
     };
   },
 
@@ -98,20 +107,24 @@ export const tiktok: Connector = {
     }));
   },
 
-  async publish({ token, caption, settings, video, cover, step, save, timeLeft }) {
-    const s = tiktokSettings.parse(settings);
+  async publish({ token, mode, caption, settings, video, cover, step, save, timeLeft }) {
+    const draft = mode === "draft";
+    const parsed = tiktokSettings.safeParse(settings);
+    if (!draft && !parsed.success)
+      throw new PlatformRejected("This post was planned as a TikTok draft. Remove it and schedule it again to post it directly.");
+    const s = draft ? null : parsed.data!;
     const plan = chunkPlan(video.size);
 
     // Nothing is posted before the last chunk arrives, so until then it is safe to start over.
     const expired = Number(step.initAt ?? 0) < Date.now() - 50 * 60_000; // upload links last one hour
     if (!step.publishId || (!step.lastChunkSent && expired)) {
-      const d = await tt<{ publish_id: string; upload_url: string }>("/post/publish/video/init/", token, {
-        post_info: {
+      const d = await tt<{ publish_id: string; upload_url: string }>(draft ? "/post/publish/inbox/video/init/" : "/post/publish/video/init/", token, {
+        ...(s && { post_info: {
           title: caption, privacy_level: s.privacy,
           disable_comment: !s.comment, disable_duet: !s.duet, disable_stitch: !s.stitch,
           brand_content_toggle: s.paidPartnership, brand_organic_toggle: s.ownBrand, is_aigc: s.aiGenerated,
           ...(cover?.ms != null && { video_cover_timestamp_ms: cover.ms }), // TikTok takes no separate image
-        },
+        } }), // a draft cannot carry a caption or choices
         source_info: { source: "FILE_UPLOAD", video_size: video.size, chunk_size: plan.chunkSize, total_chunk_count: plan.count },
       });
       if (!d.upload_url.startsWith("https://")) throw new PlatformRejected("TikTok returned an unsafe upload link");
@@ -150,6 +163,7 @@ export const tiktok: Connector = {
       "/post/publish/status/fetch/", token, { publish_id: step.publishId });
     if (st.status === "PUBLISH_COMPLETE")
       return { kind: "done", externalId: String(st.publicaly_available_post_id?.[0] ?? step.publishId), url: null };
+    if (st.status === "SEND_TO_USER_INBOX") return { kind: "handoff" };
     if (st.status === "FAILED")
       throw new PlatformRejected(REASONS[st.fail_reason ?? ""] ?? `TikTok could not publish the video (${st.fail_reason ?? "unknown"})`);
     if (Number(step.initAt) < Date.now() - 2 * 3_600_000)

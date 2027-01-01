@@ -3,7 +3,9 @@ import { env } from "../env";
 import { instagramSettings } from "../schema";
 import { call, form, inSeconds, NeedsReconnect, PlatformRejected, type Connector } from "./types";
 
-const graph = () => `https://graph.instagram.com/${process.env.INSTAGRAM_API_VERSION || "v26.0"}`;
+// Instagram API with Unified Login, the setup Meta recommends for new apps.
+const graph = () => `https://graph.facebook.com/${process.env.META_API_VERSION || "v27.0"}`;
+const NEVER = 10 * 365 * 86_400; // the login lasts until it is removed, unless the configuration at Meta says otherwise
 
 type IgError = { error?: { message?: string; code?: number; error_user_msg?: string; is_transient?: boolean } };
 
@@ -15,6 +17,8 @@ async function ig<T>(url: string, token: string, params?: Record<string, string>
   if (!res.ok || body.error) {
     const e = body.error;
     if (e?.code === 190) throw new NeedsReconnect("Instagram login expired");
+    if (e?.code === 10 || (e?.code && e.code >= 200 && e.code < 300))
+      throw new PlatformRejected("Instagram says a permission is missing. Connect it again and allow everything it asks.");
     if (e?.is_transient || [1, 2, 4, 17, 32, 613].includes(e?.code ?? 0)) throw new Error("Instagram is busy");
     throw new PlatformRejected(e?.error_user_msg || e?.message || `Instagram refused the request (${res.status})`);
   }
@@ -23,51 +27,39 @@ async function ig<T>(url: string, token: string, params?: Record<string, string>
 
 export const instagram: Connector = {
   platform: "instagram",
-  configured: () => !!(process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET),
+  configured: () => !!(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.META_CONFIG_ID),
 
+  // The permissions are part of the configuration at Meta, so no scope is sent.
   authorizeUrl: ({ state, redirectUri }) =>
-    "https://www.instagram.com/oauth/authorize?" +
+    "https://www.facebook.com/dialog/oauth?" +
     new URLSearchParams({
-      client_id: env("INSTAGRAM_APP_ID"), redirect_uri: redirectUri, response_type: "code",
-      scope: "instagram_business_basic,instagram_business_content_publish", state,
+      client_id: env("META_APP_ID"), config_id: env("META_CONFIG_ID"), redirect_uri: redirectUri,
+      response_type: "code", prompt: "login", state,
     }),
 
   async exchange({ code, redirectUri }) {
-    const res = await call("https://api.instagram.com/oauth/access_token", form({
-      client_id: env("INSTAGRAM_APP_ID"), client_secret: env("INSTAGRAM_APP_SECRET"),
-      grant_type: "authorization_code", redirect_uri: redirectUri, code,
+    const res = await call(`${graph()}/oauth/access_token?` + new URLSearchParams({
+      client_id: env("META_APP_ID"), client_secret: env("META_APP_SECRET"), redirect_uri: redirectUri, code,
     }));
-    const short = (await res.json()) as { access_token?: string; permissions?: string | string[] };
-    if (!short.access_token) throw new PlatformRejected("Instagram did not accept the login");
-    if (short.permissions && !String(short.permissions).includes("instagram_business_content_publish"))
-      throw new PlatformRejected("Allow content publishing when Instagram asks");
-    const long = await call("https://graph.instagram.com/access_token?" + new URLSearchParams({
-      grant_type: "ig_exchange_token", client_secret: env("INSTAGRAM_APP_SECRET"), access_token: short.access_token,
-    }));
-    const t = (await long.json()) as { access_token?: string; expires_in?: number };
-    if (!t.access_token) throw new PlatformRejected("Instagram did not return a long-term login");
-    const me = await ig<{ user_id: string | number; username?: string; name?: string; profile_picture_url?: string }>(
-      `${graph()}/me?fields=user_id,username,name,profile_picture_url`, t.access_token);
+    const t = (await res.json()) as { access_token?: string; expires_in?: number } & IgError;
+    if (!t.access_token) {
+      console.error("instagram login refused", t.error?.code, t.error?.message);
+      throw new PlatformRejected("Instagram did not accept the login");
+    }
+    const shared = await ig<{ data?: { id: string; username?: string }[] }>(
+      `${graph()}/me/assigned_instagram_accounts?fields=id,username&limit=25`, t.access_token);
+    if (!shared.data?.length)
+      throw new PlatformRejected("No Instagram account was shared. Connect again and select your creator or business account.");
     return {
-      tokens: { access: t.access_token, refresh: null, expiresAt: inSeconds(t.expires_in ?? 59 * 86_400) },
-      identity: {
-        externalId: String(me.user_id), username: me.username ?? null,
-        displayName: me.name ?? null, avatarUrl: me.profile_picture_url ?? null,
-      },
+      tokens: { access: t.access_token, refresh: null, expiresAt: inSeconds(t.expires_in || NEVER) },
+      identities: shared.data.map((a) => ({ externalId: String(a.id), username: a.username ?? null, displayName: null, avatarUrl: null })),
     };
   },
 
-  // Lasts 60 days and can only be renewed while still valid, so renew two weeks early.
-  refreshMargin: 14 * 86_400,
-  async refresh(t) {
-    const res = await call("https://graph.instagram.com/refresh_access_token?" +
-      new URLSearchParams({ grant_type: "ig_refresh_token", access_token: t.access }));
-    const b = (await res.json()) as { access_token?: string; expires_in?: number };
-    if (!b.access_token) {
-      if (t.expiresAt.getTime() > Date.now()) return t; // still usable; try again later
-      throw new NeedsReconnect("Instagram login expired");
-    }
-    return { access: b.access_token, refresh: null, expiresAt: inSeconds(b.expires_in ?? 59 * 86_400) };
+  // There is nothing to renew: once it has expired, the user connects again.
+  refreshMargin: 0,
+  async refresh() {
+    throw new NeedsReconnect("Instagram login expired");
   },
 
   async publish({ token, externalId, username, caption, settings, video, cover, step, save }) {

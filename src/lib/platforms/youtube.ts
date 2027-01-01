@@ -71,10 +71,10 @@ export const youtube: Connector = {
     if (!c) throw new PlatformRejected("This Google account has no YouTube channel");
     return {
       tokens: { access: t.access_token, refresh: t.refresh_token, expiresAt: inSeconds(t.expires_in ?? 3600) },
-      identity: {
+      identities: [{
         externalId: c.id, username: c.snippet.customUrl?.replace(/^@/, "") ?? null,
         displayName: c.snippet.title, avatarUrl: c.snippet.thumbnails?.default?.url ?? null,
-      },
+      }],
     };
   },
 

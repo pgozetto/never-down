@@ -32,14 +32,14 @@ Create a developer app on each platform and register its redirect URL exactly:
 
 | Platform | Where | Redirect URL | Permissions |
 |---|---|---|---|
-| Instagram | developers.facebook.com, "Instagram API with Instagram Login" | `https://YOUR-DOMAIN/connect/instagram/callback` | `instagram_business_basic`, `instagram_business_content_publish` |
-| TikTok | developers.tiktok.com, Login Kit + Content Posting API with Direct Post | `https://YOUR-DOMAIN/connect/tiktok/callback` | `user.info.basic`, `video.publish` |
+| Instagram | developers.facebook.com, "API setup with Unified login" | `https://YOUR-DOMAIN/connect/instagram/callback` | `instagram_basic`, `instagram_content_publish`, `instagram_manage_messages` (Meta requires it; the app never uses it) |
+| TikTok | developers.tiktok.com, Login Kit + Content Posting API | `https://YOUR-DOMAIN/connect/tiktok/callback` | `user.info.basic`, `video.upload` (`video.publish` for direct posting) |
 | YouTube | console.cloud.google.com, enable YouTube Data API v3, OAuth client "Web application" | `https://YOUR-DOMAIN/connect/youtube/callback` | `youtube.upload`, `youtube.readonly` |
 
 The forms also ask for public pages. Use `https://YOUR-DOMAIN/welcome` as the home page, `/privacy` as the privacy policy and `/terms` as the terms, and set `SUPPORT_EMAIL` so they show a contact. Read both texts before you submit them: they describe what this code does, and they are not legal advice.
 
-- **Instagram:** needs a professional (creator or business) account. For an account you own, app review is not required. Other people's accounts need app review and business verification.
-- **TikTok:** until TikTok audits the app, posts are private only, and the TikTok account itself must be set to private while posting.
+- **Instagram:** needs a professional (creator or business) account inside a Meta business portfolio, and the Meta app must belong to a business portfolio too. Choose "never" for the token expiry in the configuration, or the login has to be repeated. For your own account, app review is not required. Other people's accounts need app review and business verification.
+- **TikTok:** by default each video goes to the TikTok inbox as a draft, and the user finishes the post in the app: TikTok does not accept a caption or cover with a draft, and allows 5 unfinished drafts per 24 hours. Posting directly (`TIKTOK_DIRECT_POST=true`, then connect again) is private-only until TikTok audits the app, and its guidelines exclude tools for private use.
 - **YouTube:** move the OAuth consent screen from "Testing" to "In production". In Testing, the login expires every 7 days. Default limit: 100 uploads a day for the whole app.
 
 ### 3. Vercel

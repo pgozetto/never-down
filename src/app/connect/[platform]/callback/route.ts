@@ -30,18 +30,21 @@ export async function GET(req: Request, ctx: { params: Promise<{ platform: strin
   if (!code) return back({ error: "The connection was cancelled." });
 
   try {
-    const { tokens, identity } = await connectors[platform as Platform].exchange({
+    const connector = connectors[platform as Platform];
+    const { tokens, identities } = await connector.exchange({
       code, verifier: saved.verifier, redirectUri: `${appUrl()}/connect/${platform}/callback` });
     // Stays "needs_reconnect" until the tokens are safely stored.
-    const [a] = await sql<{ id: string }>(
-      `insert into social_accounts (user_id, platform, external_id, username, display_name, avatar_url, status)
-       values ($1, $2, $3, $4, $5, $6, 'needs_reconnect')
+    for (const identity of identities) {
+      const [a] = await sql<{ id: string }>(
+      `insert into social_accounts (user_id, platform, external_id, username, display_name, avatar_url, status, mode)
+       values ($1, $2, $3, $4, $5, $6, 'needs_reconnect', $7)
        on conflict (user_id, platform, external_id) do update set username = excluded.username,
-         display_name = excluded.display_name, avatar_url = excluded.avatar_url, status = excluded.status
+         display_name = excluded.display_name, avatar_url = excluded.avatar_url, status = excluded.status, mode = excluded.mode
        returning id`,
-      [s.userId, platform, identity.externalId, identity.username, identity.displayName, identity.avatarUrl]);
-    await storeTokens(a.id, tokens);
-    await sql("update social_accounts set status = 'active' where id = $1", [a.id]);
+      [s.userId, platform, identity.externalId, identity.username, identity.displayName, identity.avatarUrl, connector.mode?.() ?? "auto"]);
+      await storeTokens(a.id, tokens);
+      await sql("update social_accounts set status = 'active' where id = $1", [a.id]);
+    }
     await audit(s.userId, "account.connected", { platform });
     return back({ connected: platform });
   } catch (e) {
