@@ -77,6 +77,7 @@ export function Accounts({ accounts, ready, draftPlatforms, notice, pushKey }: {
           </section>
         );
       })}
+      <section className="account"><h2>Claude</h2><p className="muted">Ask Claude to schedule your videos for you.</p><Link href="/claude">Set up Claude</Link></section>
       {accounts.length > 1 && <Profiles accounts={accounts} />}
       {ready.length > 0 && <p className="muted">You log in on the platform&apos;s own page. Never Down never sees your social media passwords.</p>}
     </div>

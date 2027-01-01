@@ -144,3 +144,5 @@ button, .button, .chip, .account, .target, .drop, .add, .top nav a, .brand .whee
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; } .splash { animation-duration: .5s; } .splash .wheel, dialog { animation: none; } .loader .wheel { animation-duration: .3s, 8s; }
 }
+.gate ul { margin: -12px 0 0; padding-left: 20px; } .gate li { margin: 2px 0; }
+.connection { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; }

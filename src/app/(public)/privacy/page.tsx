@@ -34,6 +34,9 @@ export default function Privacy() {
       <p>Never Down uses YouTube API Services. By connecting YouTube you also accept the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> applies. We read your channel&apos;s ID, name and picture, and upload the videos you schedule. You can remove access here or in your <a href="https://myaccount.google.com/permissions">Google account permissions</a>.</p>
       <p>Never Down&apos;s use and transfer of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
+      <h2>Claude</h2>
+      <p>If you connect Claude, it can see your account names, profiles, calendar and waiting videos&apos; details, and it can add, schedule, move and cancel posts for you. What it reads is then handled by Anthropic under its <a href="https://www.anthropic.com/legal/privacy">privacy policy</a>. Claude never receives your password or your platform access keys. Disconnect it on the Claude page and its access ends at once.</p>
+
       <h2>Cookies</h2>
       <p>Only the cookies needed to sign you in, to connect an account safely and to remember that alerts are on. There is no advertising or tracking.</p>
 

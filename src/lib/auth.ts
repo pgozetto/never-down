@@ -2,6 +2,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
+import { disconnectApps } from "./apps";
 import { pool } from "./db";
 import { appUrl, env } from "./env";
 import { sendLink } from "./mail";
@@ -18,6 +19,7 @@ function create() {
     emailAndPassword: {
       enabled: true, requireEmailVerification: true, minPasswordLength: 12, maxPasswordLength: 128,
       resetPasswordTokenExpiresIn: 3600, revokeSessionsOnPasswordReset: true,
+      onPasswordReset: async ({ user }) => { await disconnectApps(user.id); },
       sendResetPassword: ({ user, token }) =>
         sendLink(user.email, "Reset your Never Down password", "Choose a new password here:", `${appUrl()}/reset?token=${encodeURIComponent(token)}`),
     },

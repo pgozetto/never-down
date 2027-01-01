@@ -1,11 +1,13 @@
 "use server";
 import { APIError } from "better-auth/api";
 import { cookies, headers } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { allow, audit, sql } from "@/lib/db";
+import { approveUrl, ASK_COOKIE, denyUrl, disconnectApps, readAsk } from "@/lib/apps";
 import { emailAllowed } from "@/lib/env";
 import { authHeaders, DEVICE_COOKIE, readSession, requirePage } from "@/lib/session";
 
@@ -105,7 +107,7 @@ export async function verifyMfa(_: FormState, f: FormData): Promise<FormState> {
     if (c === "INVALID_TWO_FACTOR_COOKIE" || c === "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE") redirect("/login?error=again");
     return { error: backup ? "That backup code did not work" : "That code did not work. Try the newest one." };
   }
-  redirect("/");
+  redirect((await cookies()).has(ASK_COOKIE) ? "/connect" : "/"); // on the way from Claude
 }
 
 export async function changePassword(_: FormState, f: FormData): Promise<FormState> {
@@ -120,8 +122,9 @@ export async function changePassword(_: FormState, f: FormData): Promise<FormSta
     code(e);
     return { error: "The current password is wrong" };
   }
+  await disconnectApps(s.userId);
   await audit(s.userId, "password.changed");
-  return { info: "Password changed. Other devices were signed out." };
+  return { info: "Password changed. Other devices and Claude were signed out." };
 }
 
 export async function signOut(f: FormData) {
@@ -129,11 +132,30 @@ export async function signOut(f: FormData) {
   const s = await readSession();
   const device = (await cookies()).get(DEVICE_COOKIE)?.value;
   if (typeof s !== "string") {
-    if (f.get("everywhere")) await sql("delete from push_devices where user_id = $1", [s.userId]);
+    if (f.get("everywhere")) { await sql("delete from push_devices where user_id = $1", [s.userId]); await disconnectApps(s.userId); }
     else if (device) await sql("delete from push_devices where user_id = $1 and id::text = $2", [s.userId, device]);
   }
   (await cookies()).delete(DEVICE_COOKIE);
   if (f.get("everywhere")) await auth().api.revokeSessions({ headers: h }).catch(code);
   await auth().api.signOut({ headers: h }).catch(code);
   redirect("/login");
+}
+
+/** The user's answer to "may Claude use Never Down?". */
+export async function answerClaude(_: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  const jar = await cookies();
+  const r = readAsk(jar.get(ASK_COOKIE)?.value);
+  // The form must belong to the request in the cookie, in case a second one arrived meanwhile.
+  if (!r || r.ask.code_challenge !== f.get("challenge")) return { error: "This request is too old. Go back to Claude and press Connect again." };
+  if (!(await allow(`connect:${s.userId}`, 20, 900))) return SLOW_DOWN;
+  jar.delete(ASK_COOKIE);
+  redirect(f.get("answer") === "yes" ? await approveUrl(s.userId, r.ask, r.name) : denyUrl(r.ask));
+}
+
+export async function disconnectClaude(f: FormData) {
+  const s = await requirePage();
+  const [c] = await sql<{ name: string }>("delete from app_connections where user_id = $1 and id::text = $2 returning name", [s.userId, String(f.get("id"))]);
+  if (c) await audit(s.userId, "app.disconnected", { title: c.name });
+  revalidatePath("/claude");
 }

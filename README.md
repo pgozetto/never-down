@@ -74,6 +74,16 @@ Sign up, confirm your email, scan the QR code with an authenticator app, save th
 ## Profiles
 Accounts can be grouped by person or brand on the Accounts page. New post shows them in these groups, with one tick box for the whole group. A profile is only a name: each post still has its own caption, time and settings per account.
 
+## Claude connector
+
+Never Down is also a remote MCP server at `/mcp`, so the user's own Claude can list accounts and posts, add a video, and schedule, move or cancel posts. Setup steps are on the app's Claude page.
+
+- Sign-in is OAuth 2.1 with PKCE, after the normal two-step login and a question on `/connect`. Only Claude's own addresses are accepted (`src/lib/apps.ts`); there is no open registration.
+- Access lasts one hour and renews for 90 days of use. Codes and tokens are stored as hashes. Using an old renewal key again closes the connection.
+- Disconnect on the Claude page, or by changing the password, or with "Sign out on every device".
+- The tools are in `src/lib/tools.ts`. None of them touch passwords, platform logins, accounts, Auto DM or security.
+- `add_video_from_link` copies from public https addresses only, checked while connecting, so it cannot reach a home or server network.
+
 ## Auto DM
 - When someone comments one of your words on Instagram, they get your message privately, and optionally a public answer. TikTok and YouTube offer no such function to apps.
 - Comments are read once a minute. Meta sends instant notifications only to apps that passed its review.

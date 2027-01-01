@@ -1,0 +1,35 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { sql } from "./db";
+import { MAX_VIDEO_BYTES, videoSchema } from "./schema";
+import { UserError } from "./session";
+import { downloadLink, removeFile, uploadLink } from "./storage";
+
+/** Step 1: reserve a private place for the file and return a short-lived upload link. */
+export async function reserveVideo(userId: string, input: unknown) {
+  const v = videoSchema.parse(input);
+  const id = randomUUID();
+  const path = `${userId}/${id}.${v.mime === "video/mp4" ? "mp4" : "mov"}`; // never built from the user's filename
+  await sql("insert into videos (id, user_id, path, filename, mime, size_bytes, duration_sec) values ($1, $2, $3, $4, $5, $6, $7)",
+    [id, userId, path, v.filename, v.mime, v.size, v.duration]);
+  return { id, uploadUrl: await uploadLink(path, v.mime) };
+}
+
+/** Step 2: check what was really uploaded before anything can be scheduled with it. */
+export async function checkVideo(userId: string, id: string) {
+  const [v] = await sql<{ path: string }>("select path from videos where id = $1 and user_id = $2 and status = 'pending'", [id, userId]);
+  if (!v) throw new UserError("Video not found", 404);
+  const res = await fetch(await downloadLink(v.path, 60), { headers: { Range: "bytes=0-15" }, signal: AbortSignal.timeout(20_000) });
+  if (res.status === 404) throw new UserError("The upload did not finish. Please try again.");
+  if (res.status >= 500) throw new Error(`storage ${res.status}`);
+  const head = Buffer.from(await res.arrayBuffer()).subarray(0, 16);
+  const size = Number(/\/(\d+)$/.exec(res.headers.get("content-range") ?? "")?.[1] ?? 0);
+  const looksLikeVideo = ["ftyp", "moov", "mdat", "wide", "free"].includes(head.subarray(4, 8).toString("latin1"));
+  if (res.status !== 206 || !size || size > MAX_VIDEO_BYTES || !looksLikeVideo) {
+    await removeFile(v.path);
+    await sql("delete from videos where id = $1 and user_id = $2", [id, userId]);
+    throw new UserError("That file is not a valid MP4 or MOV video");
+  }
+  await sql("update videos set status = 'ready', size_bytes = $3 where id = $1 and user_id = $2", [id, userId, size]);
+  return { id };
+}

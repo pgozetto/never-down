@@ -7,6 +7,7 @@ import { PLATFORM_NAME, type AccountRow, type Platform } from "./schema";
 import { downloadLink, readFile } from "./storage";
 import { cleanVideos } from "./cleanup";
 import { cleanDms } from "./dm";
+import { cleanApps } from "./apps";
 import { freshToken } from "./tokens";
 import { planWake } from "./wake";
 
@@ -126,6 +127,7 @@ export async function tick(limit = 4) {
   await checkExpired();
   await cleanVideos();
   await cleanDms();
+  await cleanApps();
   await sql("delete from rate_limits where resets_at < now() - interval '1 day'");
   await planWake();
   return results.map((r) => (r.status === "fulfilled" ? r.value : "error"));

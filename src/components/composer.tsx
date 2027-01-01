@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CAPTION_LIMIT, MAX_VIDEO_BYTES, PLATFORM_NAME, byProfile, whoIs, type AccountRow } from "@/lib/schema";
-import { message, send, toLocalInput } from "./client";
+import { CAPTION_LIMIT, PLATFORM_NAME, byProfile, whoIs, type AccountRow } from "@/lib/schema";
+import { addVideo, message, readDuration, send, toLocalInput, videoProblem } from "./client";
 import { CoverPicker, type CoverChoice } from "./cover";
 
 type Creator = { nickname: string; privacy: string[]; maxSeconds: number; commentOff: boolean; duetOff: boolean; stitchOff: boolean };
@@ -21,27 +21,6 @@ const blank: Draft = {
 const PRIVACY: Record<string, string> = {
   PUBLIC_TO_EVERYONE: "Everyone", MUTUAL_FOLLOW_FRIENDS: "Friends", FOLLOWER_OF_CREATOR: "Followers", SELF_ONLY: "Only me",
 };
-
-const readDuration = (url: string) => new Promise<number | null>((done) => {
-  const v = document.createElement("video");
-  v.preload = "metadata";
-  v.onloadedmetadata = () => done(Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null);
-  v.onerror = () => done(null);
-  v.src = url;
-});
-
-function upload(url: string, file: File, onProgress: (p: number) => void) {
-  return new Promise<void>((done, fail) => {
-    const x = new XMLHttpRequest();
-    x.open("PUT", url);
-    x.setRequestHeader("Content-Type", file.type);
-    x.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    x.onload = () => (x.status < 300 ? done() : fail(new Error(x.status === 413 || /exceeded|too large/i.test(x.responseText)
-      ? "This video is bigger than your storage plan allows" : "The upload failed. Please try again.")));
-    x.onerror = () => fail(new Error("The upload was interrupted. Please try again."));
-    x.send(file);
-  });
-}
 
 export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; alertsOn: boolean; at: string | null }) {
   const router = useRouter();
@@ -77,8 +56,8 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
   const pick = async (file?: File) => {
     if (!file) return;
     setError("");
-    if (!["video/mp4", "video/quicktime"].includes(file.type)) return setError("Use an MP4 or MOV video");
-    if (file.size > MAX_VIDEO_BYTES) return setError("The video can be up to 4 GB");
+    const wrong = videoProblem(file);
+    if (wrong) return setError(wrong);
     if (preview.current) URL.revokeObjectURL(preview.current);
     const url = (preview.current = URL.createObjectURL(file));
     const seconds = await readDuration(url);
@@ -87,11 +66,7 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
     if (!title) setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 120));
     setProgress(0);
     try {
-      const v = await send<{ id: string; uploadUrl: string }>("/api/videos", "POST",
-        { filename: file.name.slice(0, 255), mime: file.type, size: file.size, duration: seconds });
-      await upload(v.uploadUrl, file, setProgress);
-      await send(`/api/videos/${v.id}`, "POST");
-      setVideo({ id: v.id, url, name: file.name, seconds });
+      setVideo({ id: await addVideo(file, seconds, setProgress), url, name: file.name, seconds });
     } catch (e) { setVideo(null); setError(message(e)); }
     setProgress(null);
   };

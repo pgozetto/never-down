@@ -8,6 +8,7 @@ import { requirePage } from "@/lib/session";
 const LABEL: Record<string, string> = {
   login: "Signed in", "login.backup": "Signed in with a backup code", "password.changed": "Password changed",
   "account.connected": "Account connected", "account.disconnected": "Account disconnected",
+  "app.connected": "App connected", "app.disconnected": "App disconnected", "app.did": "Claude",
   "dm.created": "Auto DM created", "dm.changed": "Auto DM changed", "dm.on": "Auto DM turned on", "dm.off": "Auto DM turned off", "dm.deleted": "Auto DM deleted",
   "post.scheduled": "Post scheduled", "post.reschedule": "Post moved", "post.cancel": "Post cancelled",
   "post.retry": "Post sent again", "post.mark_published": "Marked as published",
