@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signOut } from "../actions";
 import { Nav } from "@/components/nav";
+import { Wheel } from "@/components/wheel";
 import { requirePage } from "@/lib/session";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -8,7 +9,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <header className="top">
-        <Link href="/" className="brand">Never Down</Link>
+        <Link href="/" className="brand"><Wheel size={30} />Never Down</Link>
         <Nav />
         <form action={signOut}><button className="quiet">Sign out</button></form>
       </header>
