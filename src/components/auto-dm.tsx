@@ -52,7 +52,7 @@ export function AutoDm({ accounts, rules, log }: { accounts: AccountRow[]; rules
           </div>
         </section>))}
 
-      {log.length > 0 && <section>
+      {log.length > 0 && <section className="account">
         <h2>Latest messages</h2>
         <ul className="log">{log.map((m) => (
           <li key={m.id}><span>{m.username ? `@${m.username}` : "Someone"} <b className={m.status === "failed" ? "badtext" : "oktext"}>{STATUS[m.status]}</b>

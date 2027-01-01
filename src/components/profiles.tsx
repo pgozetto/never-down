@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PLATFORM_NAME, profilesOf, whoIs, type AccountRow } from "@/lib/schema";
+import { PlatformIcon } from "./icon";
 import { message, send } from "./client";
 
 const NEW = "\n"; // cannot be a real name
@@ -31,7 +32,7 @@ export function Profiles({ accounts }: { accounts: AccountRow[] }) {
       {error && <p className="note bad" role="alert">{error}</p>}
       {accounts.map((a) => (
         <div key={a.id} className="stack" data-account={a.id}>
-          <label className="assign"><span>{PLATFORM_NAME[a.platform]} <span className="muted">{whoIs(a)}</span></span>
+          <label className="assign"><span className="with"><PlatformIcon p={a.platform} /><span>{PLATFORM_NAME[a.platform]} <span className="muted">{whoIs(a)}</span></span></span>
             <select value={a.profile ?? ""} disabled={busy} onChange={(e) => {
               if (e.target.value === NEW) { setText(""); setNaming({ account: a.id }); } else void run("PUT", { accountId: a.id, profile: e.target.value || null });
             }}>

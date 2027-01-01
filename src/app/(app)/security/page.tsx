@@ -23,10 +23,10 @@ export default async function Security() {
     <div className="narrow">
       <h1>Security</h1>
       <p>Signed in as {s.email}. Two-step login is on.</p>
-      <PasswordForm />
-      <form action={signOut}><input type="hidden" name="everywhere" value="1" />
-        <button className="secondary">Sign out on every device</button></form>
-      <h2>Activity</h2>
+      <section className="account"><h2>Password</h2><PasswordForm /></section>
+      <section className="account"><h2>Devices</h2><p className="muted">Use this if you lost a phone or used a shared computer.</p><form action={signOut}><input type="hidden" name="everywhere" value="1" />
+        <button className="secondary">Sign out on every device</button></form></section>
+      <section className="account"><h2>Activity</h2>
       <ul className="log">
         {data.map((r) => (
           <li key={r.id}>
@@ -35,7 +35,7 @@ export default async function Security() {
             <LocalTime iso={r.created_at} />
           </li>
         ))}
-      </ul>
+      </ul></section>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CAPTION_LIMIT, PLATFORM_NAME, byProfile, isLong, notFor, whoIs, type AccountRow, type Measured } from "@/lib/schema";
 import { addVideo, measure, message, send, toLocalInput, videoProblem } from "./client";
+import { PlatformIcon } from "./icon";
 import { CoverPicker, type CoverChoice } from "./cover";
 
 type Creator = { nickname: string; privacy: string[]; maxSeconds: number; commentOff: boolean; duetOff: boolean; stitchOff: boolean };
@@ -133,11 +134,12 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
 
   return (
     <form className="compose" onSubmit={submit}>
+      <h1>New post</h1>
       <div className="stage">
         <label className={`drop${video ? " has" : ""}`} onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); if (progress === null) void pick(e.dataTransfer.files[0]); }}>
-          <input type="file" accept="video/mp4,video/quicktime" disabled={progress !== null} onChange={(e) => pick(e.target.files?.[0])} />
-          {video ? <video ref={player} src={video.url} muted playsInline controls /> : <span><b>Choose a video</b><br />or drop it here. MP4 or MOV.</span>}
+          <input type="file" aria-label="Video" accept="video/mp4,video/quicktime" disabled={progress !== null} onChange={(e) => pick(e.target.files?.[0])} />
+          {video ? <video ref={player} src={video.url} muted playsInline controls /> : <span><b>Choose a video</b><br /><span className="mouse">or drop it here. </span>MP4 or MOV.</span>}
         </label>
         {progress !== null && <p role="status"><progress max={100} value={progress} /> {progress < 100 ? `Uploading ${progress}%` : "Checking the file"}</p>}
         {video?.id && <p className="muted">{video.name} is ready.</p>}
@@ -146,8 +148,8 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
       </div>
 
       <div className="stack">
-        <h1>New post</h1>
-        <label>Name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required /></label>
+        <label>Name<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
+          <small>Shown in your calendar. On YouTube it is also the title, unless you change it.</small></label>
         <label>Caption<textarea rows={5} value={caption} onChange={(e) => setCaption(e.target.value)} />
           <small>Used on every account unless you change it below.</small></label>
         <label>Date and time<input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required /></label>
@@ -163,7 +165,7 @@ export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; a
             const text = d.caption ?? caption;
             return (
               <div key={a.id} className="target" data-platform={a.platform}>
-                <label className="check big"><input type="checkbox" checked={isOn(a)} disabled={!!refused(a)} onChange={(e) => toggle(a, e.target.checked)} /> {PLATFORM_NAME[a.platform]} <span className="muted">{a.mode === "reminder" ? "by reminder" : whoIs(a)}</span></label>
+                <label className="check big"><input type="checkbox" checked={isOn(a)} disabled={!!refused(a)} onChange={(e) => toggle(a, e.target.checked)} /> <PlatformIcon p={a.platform} /> {PLATFORM_NAME[a.platform]} <span className="muted">{a.mode === "reminder" ? "by reminder" : whoIs(a)}</span></label>
                 {refused(a) && <p className="muted">{refused(a)}</p>}
                 {isOn(a) && <div className="stack inner">
                   {a.mode === "reminder" && <p className="muted">Your phone gets an alert at this time, and you post with a few taps.</p>}
