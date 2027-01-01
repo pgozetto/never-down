@@ -2,7 +2,8 @@
  * Rules of the design:
  * - One typeface. Size and weight make the hierarchy.
  * - Blue is for actions. Ember red only means "this needs you": a failed post, an error, a missing choice.
- * - Lines and space separate things. Boxes are for forms and for things you can open.
+ * - Lines and space separate things. Boxes are for forms, for things you can open and for the days of the calendar,
+ *   which are the only ones with a shadow.
  * - Motion only explains: a color change under the pointer, a sheet coming up, a wheel while waiting.
  * Palette: Brick Ember, Ink Black, Air Force Blue, Baby Blue, Pale Sky. Air Force Blue is too light for small text.
  */
@@ -62,10 +63,11 @@ body:has(.gate) { background: var(--tint); }
 .seg button { border: 0; border-radius: 0; background: #fff; color: var(--soft); min-height: calc(var(--control) - 2px); } .seg button + button { border-left: 1px solid var(--line); }
 .seg button:hover { background: var(--tint); color: var(--ink); } .seg button[aria-pressed=true] { background: var(--sky); color: var(--ink); } .seg :focus-visible { outline-offset: -3px; }
 .nothing { margin-bottom: 16px; color: var(--soft); }
-.cal { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cal { display: grid; gap: 10px; }
+.cal > .day { border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 1px 2px #03192714, 0 3px 10px #03192717; }
 .cal.week, .cal.month { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .day { background: #fff; padding: 8px; display: grid; gap: 6px; align-content: start; min-height: 116px; }
-.week .day { min-height: 440px; } .cal.day { max-width: 720px; } .cal.day .day { min-height: 240px; padding: 16px; }
+.week .day { min-height: 440px; } .cal.day { max-width: 720px; padding: 0; } .cal.day .day { min-height: 240px; padding: 16px; }
 .day.out { background: #f7f9fb; } .day.out .dayhead b { color: var(--soft); font-weight: 500; }
 .dayhead { font-size: .875rem; color: var(--soft); min-height: 32px; flex-wrap: nowrap; } .dayhead b { color: var(--ink); font-size: 1rem; font-variant-numeric: tabular-nums; }
 .today .dayhead b { background: var(--blue); color: #fff; padding: 2px 8px; border-radius: 20px; } .past:not(.out) .dayhead b { color: var(--soft); }
