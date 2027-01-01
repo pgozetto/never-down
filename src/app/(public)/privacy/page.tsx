@@ -15,12 +15,13 @@ export default function Privacy() {
         <li><b>Your login:</b> your email, a scrambled (hashed) password and your encrypted two-step login secret. For each sign-in, also the IP address and browser, to protect your account.</li>
         <li><b>Your connected accounts:</b> the account&apos;s ID, name and picture, and the access keys the platform gives us. The keys are encrypted. We never receive your social media passwords.</li>
         <li><b>Your content:</b> the videos and covers you upload, their titles, captions, settings and schedule, and the result of each post.</li>
+        <li><b>Auto DM, if you use it:</b> your words and messages, and for each comment that used one of them: the comment&apos;s ID and time, who wrote it, and whether your message was sent. The text of comments is read but not stored.</li>
         <li><b>Your alert devices:</b> if you turn on alerts, the private address your browser gives us for sending them.</li>
         <li><b>An activity list:</b> sign-ins, connections and posts, which you can see on the Security page.</li>
       </ul>
 
       <h2>What it is used for</h2>
-      <p>Only to run the service: to sign you in, to show which accounts are connected, and to publish the videos you schedule. Your data is not sold, not used for advertising and not used to train AI models.</p>
+      <p>Only to run the service: to sign you in, to show which accounts are connected, to publish the videos you schedule, and to send the Auto DMs you set up. Your data is not sold, not used for advertising and not used to train AI models.</p>
 
       <h2>Who receives it</h2>
       <ul>
@@ -39,6 +40,7 @@ export default function Privacy() {
       <h2 id="delete">How long it is kept, and how to delete it</h2>
       <ul>
         <li>Disconnect an account on the Accounts page and its access keys are deleted at once. Its scheduled posts are cancelled.</li>
+        <li>The list of people who received an Auto DM is deleted after 90 days, or at once when you delete the rule.</li>
         <li>Turn off alerts or sign out on a device, and its alert address is deleted.</li>
         <li>A video file and its cover are deleted from Never Down once the video is posted, or cancelled, everywhere you planned it. If a post fails, the file stays until you post or remove it. Uploads you never schedule are deleted after about a day.</li>
         <li>Everything else is kept while you have an account.</li>

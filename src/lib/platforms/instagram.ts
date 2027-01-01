@@ -8,6 +8,12 @@ const graph = () => `https://graph.facebook.com/${process.env.META_API_VERSION |
 const NEVER = 10 * 365 * 86_400; // the login lasts until it is removed, unless the configuration at Meta says otherwise
 
 type IgError = { error?: { message?: string; code?: number; error_user_msg?: string; is_transient?: boolean } };
+/** Meta's own words are kept in `reason`, because several different causes share these error codes. */
+export class MissingPermission extends PlatformRejected {
+  constructor(public reason: string) {
+    super("Instagram says a permission is missing. Connect it again and allow everything it asks.");
+  }
+}
 
 async function ig<T>(url: string, token: string, params?: Record<string, string>): Promise<T> {
   // The token goes in a header, never in the URL, so it cannot end up in logs.
@@ -18,7 +24,7 @@ async function ig<T>(url: string, token: string, params?: Record<string, string>
     const e = body.error;
     if (e?.code === 190) throw new NeedsReconnect("Instagram login expired");
     if (e?.code === 10 || (e?.code && e.code >= 200 && e.code < 300))
-      throw new PlatformRejected("Instagram says a permission is missing. Connect it again and allow everything it asks.");
+      throw new MissingPermission(e.error_user_msg || e.message || `code ${e.code}`);
     if (e?.is_transient || [1, 2, 4, 17, 32, 613].includes(e?.code ?? 0)) throw new Error("Instagram is busy");
     throw new PlatformRejected(e?.error_user_msg || e?.message || `Instagram refused the request (${res.status})`);
   }
@@ -90,3 +96,23 @@ export const instagram: Connector = {
     return { kind: "done", externalId: m.id, url: link?.permalink ?? profile };
   },
 };
+
+// ---- comments and private messages, for Auto DM
+export type IgMedia = { id: string; comments_count?: number; caption?: string; thumbnail_url?: string; media_url?: string; media_type?: string; timestamp?: string };
+export type IgComment = { id: string; text?: string; timestamp: string; username?: string; from?: { id?: string; username?: string } };
+
+export const recentMedia = async (token: string, igId: string, fields: string, limit: number) =>
+  (await ig<{ data?: IgMedia[] }>(`${graph()}/${igId}/media?fields=${fields}&limit=${limit}`, token)).data ?? [];
+export const oneMedia = (token: string, mediaId: string) => ig<IgMedia>(`${graph()}/${mediaId}?fields=id,comments_count`, token);
+
+/** Newest first. Pass the returned `next` to read further back. */
+export async function commentsOf(token: string, mediaId: string, after?: string) {
+  const r = await ig<{ data?: IgComment[]; paging?: { cursors?: { after?: string }; next?: string } }>(
+    `${graph()}/${mediaId}/comments?` + new URLSearchParams({ fields: "id,text,timestamp,username,from", limit: "50", ...(after && { after }) }), token);
+  return { comments: r.data ?? [], next: r.paging?.next ? r.paging.cursors?.after : undefined };
+}
+/** Meta allows one private message per comment, within 7 days of it. */
+export const messageCommenter = (token: string, igId: string, commentId: string, text: string) =>
+  ig(`${graph()}/${igId}/messages`, token, { recipient: JSON.stringify({ comment_id: commentId }), message: JSON.stringify({ text }) });
+export const answerComment = (token: string, commentId: string, message: string) =>
+  ig(`${graph()}/${commentId}/replies`, token, { message });

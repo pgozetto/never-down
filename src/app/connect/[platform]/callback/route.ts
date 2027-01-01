@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { safeEqual } from "@/lib/crypto";
 import { audit, sql } from "@/lib/db";
+import { dmLoginChanged } from "@/lib/dm";
 import { appUrl } from "@/lib/env";
 import { connectors } from "@/lib/platforms";
 import { PlatformRejected } from "@/lib/platforms/types";
@@ -45,6 +46,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ platform: strin
       await storeTokens(a.id, tokens);
       await sql("update social_accounts set status = 'active' where id = $1", [a.id]);
     }
+    if (platform === "instagram") await dmLoginChanged();
     await audit(s.userId, "account.connected", { platform });
     return back({ connected: platform });
   } catch (e) {

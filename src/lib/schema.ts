@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bytes, plain } from "./words";
 
 export const PLATFORMS = ["instagram", "tiktok", "youtube"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -87,3 +88,19 @@ export type AccountRow = {
   id: string; platform: Platform; username: string | null; display_name: string | null; avatar_url: string | null;
   status: "active" | "needs_reconnect" | "disconnected"; mode: "auto" | "draft" | "reminder";
 };
+
+// ---- Auto DM
+export type DmRule = {
+  id: string; account_id: string; words: string[]; message: string; reply: string | null;
+  media_id: string | null; media_label: string | null; active: boolean; problem: string | null; sent: number;
+};
+export type DmMessage = { id: string; rule_id: string; username: string | null; status: "waiting" | "sending" | "sent" | "failed"; error: string | null; created_at: string };
+export const dmRuleSchema = z.object({
+  accountId: z.uuid(),
+  words: z.array(z.string().trim().max(40, "Each word can have up to 40 characters")
+    .refine((w) => plain(w) !== "", "Each word needs at least one letter or number")).min(1, "Add at least one word").max(20, "You can use up to 20 words"),
+  message: z.string().trim().min(1, "Write the message to send").refine((m) => bytes(m) <= 1000, "The message is too long"),
+  reply: z.string().trim().max(300, "The public answer can have up to 300 characters").transform((r) => r || null).nullable(),
+  mediaId: z.string().regex(/^\d{1,40}$/, "Choose a post from the list").nullable(),
+  mediaLabel: z.string().trim().max(120).nullable(),
+});

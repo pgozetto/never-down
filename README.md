@@ -32,7 +32,7 @@ Create a developer app on each platform and register its redirect URL exactly:
 
 | Platform | Where | Redirect URL | Permissions |
 |---|---|---|---|
-| Instagram | developers.facebook.com, "API setup with Unified login" | `https://YOUR-DOMAIN/connect/instagram/callback` | `instagram_basic`, `instagram_content_publish`, `instagram_manage_messages` (Meta requires it; the app never uses it) |
+| Instagram | developers.facebook.com, "API setup with Unified login" | `https://YOUR-DOMAIN/connect/instagram/callback` | `instagram_basic`, `instagram_content_publish`, and for Auto DM `instagram_manage_comments` and `instagram_manage_messages` |
 | TikTok | developers.tiktok.com, Login Kit + Content Posting API | `https://YOUR-DOMAIN/connect/tiktok/callback` | `user.info.basic`, `video.upload` (`video.publish` for direct posting) |
 | YouTube | console.cloud.google.com, enable YouTube Data API v3, OAuth client "Web application" | `https://YOUR-DOMAIN/connect/youtube/callback` | `youtube.upload`, `youtube.readonly` |
 
@@ -70,6 +70,14 @@ Sign up, confirm your email, scan the QR code with an authenticator app, save th
 - Tapping the alert opens `/post/<id>`: get the video, share it to the platform's app, paste the caption (already copied), and tap "I posted it".
 - Alerts are standard Web Push and need no account anywhere. The key pair is derived from `TOKEN_ENCRYPTION_KEY`, so changing that key means turning alerts on again.
 - On iPhone and iPad (iOS 16.4 or later), alerts work only after adding the site to the Home Screen.
+
+## Auto DM
+- When someone comments one of your words on Instagram, they get your message privately, and optionally a public answer. TikTok and YouTube offer no such function to apps.
+- Comments are read once a minute. Meta sends instant notifications only to apps that passed its review.
+- Instagram allows one message per comment, within 7 days of it. The same person gets at most one a day per rule. People who do not follow the account find it under message requests.
+- A rule covers one chosen post or the newest 50, and only comments written after it was made. Replies to other comments are not read.
+- The account must allow access to messages in Instagram's own settings. For other people's accounts, Meta's review is required.
+- The rules and the encrypted login are copied to a private file in storage, so the database can sleep between matches.
 
 ## Security
 - Alerts are sent only to the browsers' own services, never to another address a client supplies.
