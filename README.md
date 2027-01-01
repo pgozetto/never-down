@@ -34,6 +34,8 @@ Create a developer app on each platform and register its redirect URL exactly:
 | TikTok | developers.tiktok.com, Login Kit + Content Posting API with Direct Post | `https://YOUR-DOMAIN/connect/tiktok/callback` | `user.info.basic`, `video.publish` |
 | YouTube | console.cloud.google.com, enable YouTube Data API v3, OAuth client "Web application" | `https://YOUR-DOMAIN/connect/youtube/callback` | `youtube.upload`, `youtube.readonly` |
 
+The forms also ask for public pages. Use `https://YOUR-DOMAIN/welcome` as the home page, `/privacy` as the privacy policy and `/terms` as the terms, and set `SUPPORT_EMAIL` so they show a contact. Read both texts before you submit them: they describe what this code does, and they are not legal advice.
+
 - **Instagram:** needs a professional (creator or business) account. For an account you own, app review is not required. Other people's accounts need app review and business verification.
 - **TikTok:** until TikTok audits the app, posts are private only, and the TikTok account itself must be set to private while posting.
 - **YouTube:** move the OAuth consent screen from "Testing" to "In production". In Testing, the login expires every 7 days. Default limit: 100 uploads a day for the whole app.

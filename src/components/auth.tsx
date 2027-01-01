@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { changePassword, forgot, resetPassword, signIn, signOut, signUp, startMfa, verifyMfa, type FormState, type MfaSetup } from "@/app/actions";
 
@@ -24,6 +25,7 @@ export function AuthForms({ notice }: { notice: FormState }) {
         {mode !== "up" && <button className="link" onClick={() => setMode("up")}>Create account</button>}
         {mode !== "forgot" && <button className="link" onClick={() => setMode("forgot")}>Forgot password</button>}
       </div>
+      <small><Link href="/welcome">About</Link> · <Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link></small>
     </div>
   );
 }
