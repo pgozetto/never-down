@@ -8,6 +8,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Qu
   const q = await searchParams;
   return <AuthForms notice={
     q.error === "link" ? { error: "That link expired or was already used." }
+      : q.error === "code" ? { error: "That code was already used. Sign in again with the next one." }
       : q.error ? { error: "Please sign in again." }
       : q.confirmed ? { info: "Email confirmed. You can sign in now." }
       : q.changed ? { info: "Password changed. You can sign in now." } : {}} />;

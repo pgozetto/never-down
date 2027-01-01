@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { sql } from "./db";
+import { allow, sql } from "./db";
 import { MAX_VIDEO_BYTES, videoSchema } from "./schema";
 import { UserError } from "./session";
 import { downloadLink, removeFile, uploadLink } from "./storage";
@@ -8,11 +8,12 @@ import { downloadLink, removeFile, uploadLink } from "./storage";
 /** Step 1: reserve a private place for the file and return a short-lived upload link. */
 export async function reserveVideo(userId: string, input: unknown) {
   const v = videoSchema.parse(input);
+  if (!(await allow(`upload:${userId}`, 60, 3600))) throw new UserError("Too many uploads. Wait an hour.", 429);
   const id = randomUUID();
   const path = `${userId}/${id}.${v.mime === "video/mp4" ? "mp4" : "mov"}`; // never built from the user's filename
   await sql("insert into videos (id, user_id, path, filename, mime, size_bytes, duration_sec) values ($1, $2, $3, $4, $5, $6, $7)",
     [id, userId, path, v.filename, v.mime, v.size, v.duration]);
-  return { id, uploadUrl: await uploadLink(path, v.mime) };
+  return { id, uploadUrl: await uploadLink(path, v.mime, v.size) };
 }
 
 /** Step 2: check what was really uploaded before anything can be scheduled with it. */

@@ -12,8 +12,9 @@ const s3 = () => (client ??= new S3Client({
 }));
 const at = (Key: string) => ({ Bucket: env("STORAGE_BUCKET"), Key });
 
-export const uploadLink = (key: string, mime: string) =>
-  getSignedUrl(s3(), new PutObjectCommand({ ...at(key), ContentType: mime }), { expiresIn: 3600 });
+/** The exact size is part of the signature, so the link cannot be used to store something bigger. */
+export const uploadLink = (key: string, mime: string, size: number) =>
+  getSignedUrl(s3(), new PutObjectCommand({ ...at(key), ContentType: mime, ContentLength: size }), { expiresIn: 3600 });
 /** With `saveAs`, a browser that opens the link saves the file under that name. */
 export const downloadLink = (key: string, seconds: number, saveAs?: string) =>
   getSignedUrl(s3(), new GetObjectCommand({ ...at(key), ResponseContentDisposition: saveAs && contentDisposition(saveAs) }), { expiresIn: seconds });

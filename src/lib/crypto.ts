@@ -1,5 +1,5 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "./env";
 
 function key(): Buffer {
@@ -33,3 +33,6 @@ export function safeEqual(a: string, b: string): boolean {
 
 export const randomToken = () => randomBytes(32).toString("base64url");
 export const sha256url = (s: string) => createHash("sha256").update(s).digest("base64url");
+
+/** Proves that a message shown from a link was written by this server, so nobody can put words in the app's mouth. */
+export const signText = (s: string) => createHmac("sha256", env("AUTH_SECRET")).update(`message:${s}`).digest("base64url");

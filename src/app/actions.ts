@@ -9,6 +9,7 @@ import { auth } from "@/lib/auth";
 import { allow, audit, sql } from "@/lib/db";
 import { approveUrl, ASK_COOKIE, denyUrl, disconnectApps, readAsk } from "@/lib/apps";
 import { emailAllowed } from "@/lib/env";
+import { warnUser } from "@/lib/push";
 import { authHeaders, DEVICE_COOKIE, readSession, requirePage } from "@/lib/session";
 
 export type FormState = { error?: string; info?: string };
@@ -100,7 +101,13 @@ export async function verifyMfa(_: FormState, f: FormData): Promise<FormState> {
     const r = backup ? await auth().api.verifyBackupCode(args) : await auth().api.verifyTOTP(args);
     // Sessions opened with only the password, before two-step login existed, must not become full sessions.
     if (first) await auth().api.revokeOtherSessions({ headers: await authHeaders() });
+    // A code opens one session only, even if someone saw it being typed.
+    if (!backup && !(await allow(`code:${r.user.id}:${value}`, 1, 120))) {
+      await auth().api.signOut({ headers: await authHeaders() });
+      redirect("/login?error=code");
+    }
     await audit(r.user.id, backup ? "login.backup" : "login");
+    await warnUser(r.user.id, backup ? "A backup code was used to sign in" : "New sign-in to Never Down");
   } catch (e) {
     const c = code(e);
     if (c === "ACCOUNT_TEMPORARILY_LOCKED") return SLOW_DOWN;
@@ -124,6 +131,7 @@ export async function changePassword(_: FormState, f: FormData): Promise<FormSta
   }
   await disconnectApps(s.userId);
   await audit(s.userId, "password.changed");
+  await warnUser(s.userId, "Your password was changed");
   return { info: "Password changed. Other devices and Claude were signed out." };
 }
 

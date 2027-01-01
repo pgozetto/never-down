@@ -16,7 +16,9 @@ export async function POST(req: Request) {
   const server = toolsFor(user);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
-  return transport.handleRequest(req);
+  const res = await transport.handleRequest(req);
+  res.headers.set("Cache-Control", "private, no-store");
+  return res;
 }
 const no = () => new Response(null, { status: 405, headers: { Allow: "POST" } });
 export { no as GET, no as DELETE };

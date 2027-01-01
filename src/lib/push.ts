@@ -57,3 +57,9 @@ export async function alertUser(userId: string, alert: Alert): Promise<number> {
   const devices = await sql<Device>("select id, endpoint, p256dh, auth from push_devices where user_id = $1", [userId]);
   return (await Promise.all(devices.map((d) => deliver(d, alert)))).filter(Boolean).length;
 }
+
+/** Something happened that the owner should know about, in case it was not them. Never stops what was being done. */
+export async function warnUser(userId: string, what: string) {
+  await alertUser(userId, { title: what, body: "Was this not you? Open Security and change your password.", path: "/security", tag: "security" })
+    .catch((e: Error) => console.error("security alert failed", e.message));
+}

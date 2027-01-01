@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { safeEqual } from "@/lib/crypto";
+import { safeEqual, signText } from "@/lib/crypto";
 import { audit, sql } from "@/lib/db";
 import { dmLoginChanged } from "@/lib/dm";
 import { appUrl } from "@/lib/env";
@@ -11,7 +11,7 @@ import { cookieOptions, readSession } from "@/lib/session";
 import { storeTokens } from "@/lib/tokens";
 
 export async function GET(req: Request, ctx: { params: Promise<{ platform: string }> }) {
-  const back = (q: Record<string, string>) => NextResponse.redirect(`${appUrl()}/accounts?${new URLSearchParams(q)}`, 303);
+  const back = (q: Record<string, string>) => NextResponse.redirect(`${appUrl()}/accounts?${new URLSearchParams(q.error ? { ...q, sig: signText(q.error) } : q)}`, 303);
   const { platform } = await ctx.params;
   const jar = await cookies();
   const raw = jar.get("oauth")?.value;

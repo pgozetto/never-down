@@ -54,7 +54,7 @@ export function api<P = Record<string, never>>(fn: (req: Request, s: Session, pa
         throw new UserError("Request blocked", 403);
       const s = await readSession();
       if (typeof s === "string") throw new UserError("Please sign in again", 401);
-      return NextResponse.json((await fn(req, s, await ctx.params)) ?? { ok: true });
+      return NextResponse.json((await fn(req, s, await ctx.params)) ?? { ok: true }, { headers: { "Cache-Control": "private, no-store" } });
     } catch (e) {
       if (e instanceof UserError) return NextResponse.json({ error: e.message }, { status: e.status });
       if (e instanceof ZodError || e instanceof SyntaxError)

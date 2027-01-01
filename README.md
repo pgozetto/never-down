@@ -74,6 +74,14 @@ Sign up, confirm your email, scan the QR code with an authenticator app, save th
 ## Profiles
 Accounts can be grouped by person or brand on the Accounts page. New post shows them in these groups, with one tick box for the whole group. A profile is only a name: each post still has its own caption, time and settings per account.
 
+## Security notes
+
+- The owner gets an alert on their phone when someone signs in, changes the password or connects Claude.
+- A two-step code works once. Ten wrong codes in a row lock that step for 15 minutes.
+- Upload links are signed for the exact file size, and each user can start 60 uploads an hour.
+- Messages shown from a link are signed, so nobody can make the app display their text.
+- Private answers are marked `no-store`, and only this site's own pages can change data.
+
 ## Claude connector
 
 Never Down is also a remote MCP server at `/mcp`, so the user's own Claude can list accounts and posts, add a video, and schedule, move or cancel posts. Setup steps are on the app's Claude page.

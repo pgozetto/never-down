@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { safeEqual } from "./crypto";
 import { audit, sql } from "./db";
 import { appUrl } from "./env";
+import { warnUser } from "./push";
 
 /*
  * A small OAuth 2.1 server for one purpose: the user's own Claude. Only public clients with PKCE, no open registration,
@@ -16,7 +17,10 @@ const CALLBACKS = ["https://claude.ai/api/mcp/auth_callback", "https://claude.co
 const ACCESS_SECONDS = 3600;
 const REFRESH_SECONDS = 90 * 86_400;
 
+export class GrantError extends Error {}
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+/** Junk is refused before it can wake the database. */
+const looksReal = (s: string | null) => { if (!/^[\w-]{43}$/.test(s ?? "")) throw new GrantError("invalid_grant"); return s!; };
 const secret = () => randomBytes(32).toString("base64url");
 const parse = (s: string) => { try { return new URL(s); } catch { return null; } };
 
@@ -61,7 +65,6 @@ export async function approveUrl(userId: string, a: Ask, name: string) {
   return back(a, { code });
 }
 
-export class GrantError extends Error {}
 async function issue(connection: string) {
   const access = secret(), refresh = secret();
   await sql(`insert into app_tokens (hash, connection_id, kind, expires_at)
@@ -77,15 +80,16 @@ export async function exchange(f: URLSearchParams) {
   if (f.get("grant_type") === "authorization_code") {
     // Deleted as it is read, so a code can never be used twice.
     const [c] = await sql<{ user_id: string; name: string; client_id: string; redirect_uri: string; challenge: string; fresh: boolean }>(
-      "delete from app_codes where hash = $1 returning *, expires_at > now() as fresh", [hash(f.get("code") ?? "")]);
+      "delete from app_codes where hash = $1 returning *, expires_at > now() as fresh", [hash(looksReal(f.get("code")))]);
     const proof = createHash("sha256").update(f.get("code_verifier") ?? "").digest("base64url");
     if (!c?.fresh || c.client_id !== client || c.redirect_uri !== f.get("redirect_uri") || !safeEqual(proof, c.challenge)) throw new GrantError("invalid_grant");
     const [n] = await sql<{ id: string }>("insert into app_connections (user_id, name, client_id) values ($1, $2, $3) returning id", [c.user_id, c.name, c.client_id]);
     await audit(c.user_id, "app.connected", { title: c.name });
+    await warnUser(c.user_id, `${c.name} was connected to Never Down`);
     return issue(n.id);
   }
   if (f.get("grant_type") === "refresh_token") {
-    const key = hash(f.get("refresh_token") ?? "");
+    const key = hash(looksReal(f.get("refresh_token")));
     const [t] = await sql<{ connection_id: string; user_id: string; name: string; reused: boolean }>(
       `update app_tokens t set used_at = coalesce(t.used_at, now()) from app_connections c
        where t.hash = $1 and t.kind = 'refresh' and t.expires_at > now() and c.id = t.connection_id and c.client_id = $2
