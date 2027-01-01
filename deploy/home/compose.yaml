@@ -1,0 +1,67 @@
+# Runs the whole app on one machine. Settings are in .env, written by setup.sh.
+name: never-down
+
+x-app: &app
+  image: never-down
+  env_file: .env
+  logging: &logging { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD}
+      APP_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./create-database.sh:/docker-entrypoint-initdb.d/create-database.sh:ro
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "never_down"], interval: 3s, retries: 40 }
+    logging: *logging
+
+  storage:
+    image: versity/versitygw:v1.0.18
+    restart: unless-stopped
+    command: ["--port", ":9000", "posix", "/data"]
+    environment:
+      ROOT_ACCESS_KEY: ${STORAGE_KEY_ID}
+      ROOT_SECRET_KEY: ${STORAGE_SECRET}
+    volumes: ["videos:/data"]
+    logging: *logging
+
+  # Creates the tables and the private video folder, then stops. It is safe to run again.
+  prepare:
+    <<: *app
+    build: { context: ../.., dockerfile: deploy/home/Dockerfile }
+    command: ["sh", "-c", "node scripts/migrate.mjs && node deploy/home/prepare-storage.mjs"]
+    environment: { STORAGE_ENDPOINT: "http://storage:9000" }
+    depends_on: { db: { condition: service_healthy }, storage: { condition: service_started } }
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    depends_on: { prepare: { condition: service_completed_successfully } }
+
+  timer:
+    <<: *app
+    restart: unless-stopped
+    command: ["node", "deploy/home/timer.mjs"]
+    depends_on: [app]
+
+  # The only part that the internet can reach. It gets and renews the https certificates by itself.
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { APP_DOMAIN: "${APP_DOMAIN}", STORAGE_DOMAIN: "${STORAGE_DOMAIN}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
+    networks:
+      # The app reaches its storage by the public name without leaving the machine: many home routers cannot loop back.
+      default: { aliases: ["${APP_DOMAIN}", "${STORAGE_DOMAIN}"] }
+    depends_on: [app, storage]
+    logging: *logging
+
+volumes:
+  db:
+  videos:
+  certificates:

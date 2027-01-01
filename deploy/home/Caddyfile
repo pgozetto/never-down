@@ -1,0 +1,15 @@
+{$APP_DOMAIN} {
+	encode
+	reverse_proxy app:3000
+}
+
+{$STORAGE_DOMAIN} {
+	# Only signed links work here. Listing and settings are closed from outside.
+	@files path /videos/*
+	handle @files {
+		reverse_proxy storage:9000
+	}
+	handle {
+		respond 404
+	}
+}

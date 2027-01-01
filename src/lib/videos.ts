@@ -9,6 +9,11 @@ import { downloadLink, removeFile, uploadLink } from "./storage";
 export async function reserveVideo(userId: string, input: unknown) {
   const v = videoSchema.parse(input);
   if (!(await allow(`upload:${userId}`, 60, 3600))) throw new UserError("Too many uploads. Wait an hour.", 429);
+  const limit = Number(process.env.STORAGE_LIMIT_GB) * 1e9; // for a server with its own disk; not set = no limit
+  if (limit) {
+    const [{ used }] = await sql<{ used: number }>("select coalesce(sum(size_bytes), 0)::float8 as used from videos where purged_at is null");
+    if (used + v.size > limit) throw new UserError("The video storage is full. Wait for planned videos to be posted, or remove some.");
+  }
   const id = randomUUID();
   const path = `${userId}/${id}.${v.mime === "video/mp4" ? "mp4" : "mov"}`; // never built from the user's filename
   await sql("insert into videos (id, user_id, path, filename, mime, size_bytes, duration_sec) values ($1, $2, $3, $4, $5, $6, $7)",

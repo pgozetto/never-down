@@ -51,6 +51,17 @@ The forms also ask for public pages. Use `https://YOUR-DOMAIN/welcome` as the ho
 ### 4. First run
 Sign up, confirm your email, scan the QR code with an authenticator app, save the backup codes, connect one account, and schedule one **private** YouTube video a few minutes ahead as a test.
 
+## Your own server
+`deploy/home` runs everything on one Linux machine with Docker: the app, PostgreSQL, the video storage, the timer and https. It needs two addresses that reach the machine on ports 80 and 443, one for the app and one for the videos.
+
+```bash
+cd deploy/home
+./setup.sh
+docker compose up -d --build
+```
+
+`setup.sh` asks three questions and writes `.env` with new keys. Keep a copy of that file somewhere safe. To update, run `git pull` and the last command again.
+
 ## How publishing works
 - Every minute a small Neon Function calls `/api/cron/publish`, which leases due jobs. A job cannot be run by two workers at once.
 - The time of the next post is kept in a small file in storage, so the database sleeps until something is due. It is also checked once an hour in any case.
