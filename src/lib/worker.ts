@@ -1,8 +1,9 @@
 import "server-only";
 import { sql } from "./db";
 import { connectors } from "./platforms";
+import { alertUser } from "./push";
 import { NeedsReconnect, PlatformRejected, type Step, type VideoSource } from "./platforms/types";
-import type { Platform } from "./schema";
+import { PLATFORM_NAME, type Platform } from "./schema";
 import { downloadLink } from "./storage";
 import { freshToken } from "./tokens";
 import { planWake } from "./wake";
@@ -11,6 +12,7 @@ type Job = { target_id: string; lease_token: string; step: Step; attempts: numbe
 type Target = {
   id: string; platform: Platform; caption: string; settings: unknown; scheduled_at: string; account_id: string;
   external_id: string; username: string | null; account_status: string; path: string; size_bytes: string; mime: string;
+  user_id: string; mode: "auto" | "reminder"; title: string;
 };
 
 export const RUN_MS = 240_000; // the route may run 300 s; the lease outlasts both
@@ -42,7 +44,7 @@ export function videoSource(v: { path: string; size_bytes: string; mime: string 
 
 async function runJob(job: Job, deadline: number) {
   let step = job.step;
-  const settle = async (status: "publishing" | "published" | "failed" | "needs_review",
+  const settle = async (status: "publishing" | "ready" | "published" | "failed" | "needs_review",
     o: { seconds?: number; progress?: boolean; error?: string; externalId?: string | null; url?: string | null } = {}) => {
     await sql("select settle_job($1, $2, $3, $4, $5, $6, $7, $8, $9)", [
       job.target_id, job.lease_token, status, step, new Date(Date.now() + (o.seconds ?? 0) * 1000).toISOString(),
@@ -55,12 +57,17 @@ async function runJob(job: Job, deadline: number) {
   try {
     const [t] = await sql<Target>(
       `select t.id, t.platform, t.caption, t.settings, t.scheduled_at, t.account_id, a.external_id, a.username,
-         a.status as account_status, v.path, v.size_bytes, v.mime
+         a.status as account_status, a.mode, t.user_id, p.title, v.path, v.size_bytes, v.mime
        from post_targets t join social_accounts a on a.id = t.account_id
          join posts p on p.id = t.post_id join videos v on v.id = p.video_id
        where t.id = $1`, [job.target_id]);
     if (!t) return "gone";
 
+    if (t.mode === "reminder") {
+      const sent = await alertUser(t.user_id, {
+        title: `Time to post on ${PLATFORM_NAME[t.platform]}`, body: t.title, path: `/post/${t.id}`, tag: t.id });
+      return await settle("ready", { error: sent ? undefined : "No alert was sent, because no phone has alerts turned on or it could not be reached." });
+    }
     if (!job.started_at && Date.parse(t.scheduled_at) < Date.now() - TOO_LATE_MS)
       return await settle("failed", { error: "Missed: the scheduler was offline at the planned time. You can still post it now." });
     if (job.attempts > MAX_ATTEMPTS || (job.started_at && Date.parse(job.started_at) < Date.now() - GIVE_UP_MS))

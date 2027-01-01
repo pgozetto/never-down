@@ -41,7 +41,7 @@ function upload(url: string, file: File, onProgress: (p: number) => void) {
   });
 }
 
-export function Composer({ accounts, at }: { accounts: AccountRow[]; at: string | null }) {
+export function Composer({ accounts, alertsOn, at }: { accounts: AccountRow[]; alertsOn: boolean; at: string | null }) {
   const router = useRouter();
   const [video, setVideo] = useState<{ id: string | null; url: string; name: string; seconds: number | null } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -92,12 +92,14 @@ export function Composer({ accounts, at }: { accounts: AccountRow[]; at: string 
   };
 
   const chosen = accounts.filter((a) => drafts[a.id].on);
+  const reminders = chosen.filter((a) => a.mode === "reminder");
   const problem = (): string | null => {
     if (!video?.id) return "Add a video";
-    if (!chosen.length) return "Choose at least one account";
+    if (!chosen.length) return "Choose where to post";
     for (const a of chosen) {
       const d = drafts[a.id];
       if (!(d.at ?? when)) return `Choose a time for ${PLATFORM_NAME[a.platform]}`;
+      if (a.mode === "reminder") continue;
       if (a.platform === "tiktok") {
         const c = creators[a.id];
         if (!c || "error" in c) return "TikTok details are not loaded yet";
@@ -122,7 +124,12 @@ export function Composer({ accounts, at }: { accounts: AccountRow[]; at: string 
     try {
       await send("/api/posts", "POST", {
         videoId: video!.id, title,
-        targets: chosen.map((a) => {
+        reminders: reminders.map((a) => {
+          const d = drafts[a.id];
+          return { platform: a.platform, caption: d.caption ?? caption, scheduledAt: new Date(d.at ?? when).toISOString(),
+            title: a.platform === "youtube" ? d.ytTitle || title.slice(0, 100) : "" };
+        }),
+        targets: chosen.filter((a) => a.mode === "auto").map((a) => {
           const d = drafts[a.id];
           const settings = a.platform === "instagram" ? { shareToFeed: d.shareToFeed }
             : a.platform === "youtube" ? { title: d.ytTitle || title.slice(0, 100), privacy: d.ytPrivacy, madeForKids: d.kids === "yes", aiGenerated: d.ai }
@@ -131,7 +138,7 @@ export function Composer({ accounts, at }: { accounts: AccountRow[]; at: string 
           return { accountId: a.id, platform: a.platform, caption: d.caption ?? caption, settings, scheduledAt: new Date(d.at ?? when).toISOString() };
         }),
       });
-      router.push("/");
+      router.push(reminders.length && !alertsOn ? "/accounts?scheduled=1" : "/");
     } catch (err) { setError(message(err)); setBusy(false); }
   };
 
@@ -162,12 +169,15 @@ export function Composer({ accounts, at }: { accounts: AccountRow[]; at: string 
               <div key={a.id} className="target" data-platform={a.platform}>
                 <label className="check big"><input type="checkbox" checked={d.on} onChange={(e) => {
                   edit(a.id, { on: e.target.checked });
-                  if (e.target.checked && a.platform === "tiktok") loadCreator(a.id);
-                }} /> {PLATFORM_NAME[a.platform]} <span className="muted">{a.username ? `@${a.username}` : a.display_name}</span></label>
+                  if (e.target.checked && a.platform === "tiktok" && a.mode === "auto") loadCreator(a.id);
+                }} /> {PLATFORM_NAME[a.platform]} <span className="muted">{a.mode === "reminder" ? "by reminder" : a.username ? `@${a.username}` : a.display_name}</span></label>
                 {d.on && <div className="stack inner">
-                  {a.platform === "youtube" && <Youtube d={d} fallback={title.slice(0, 100)} edit={(p) => edit(a.id, p)} />}
-                  {a.platform === "tiktok" && <Tiktok d={d} c={creators[a.id]} retry={() => loadCreator(a.id)} edit={(p) => edit(a.id, p)} />}
-                  {a.platform === "instagram" && <label className="check"><input type="checkbox" checked={d.shareToFeed}
+                  {a.mode === "reminder" && <p className="muted">Your phone gets an alert at this time, and you post with a few taps.</p>}
+                  {a.mode === "reminder" && a.platform === "youtube" && <label>YouTube title<input value={d.ytTitle} placeholder={title.slice(0, 100)} maxLength={100}
+                    onChange={(e) => edit(a.id, { ytTitle: e.target.value })} /></label>}
+                  {a.mode === "auto" && a.platform === "youtube" && <Youtube d={d} fallback={title.slice(0, 100)} edit={(p) => edit(a.id, p)} />}
+                  {a.mode === "auto" && a.platform === "tiktok" && <Tiktok d={d} c={creators[a.id]} retry={() => loadCreator(a.id)} edit={(p) => edit(a.id, p)} />}
+                  {a.mode === "auto" && a.platform === "instagram" && <label className="check"><input type="checkbox" checked={d.shareToFeed}
                     onChange={(e) => edit(a.id, { shareToFeed: e.target.checked })} /> Also show the Reel on my profile grid</label>}
                   {text.length > CAPTION_LIMIT[a.platform] && <p className="note bad">Too long: {text.length} of {CAPTION_LIMIT[a.platform]} characters</p>}
                   {d.caption === null

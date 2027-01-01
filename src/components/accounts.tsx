@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PLATFORMS, PLATFORM_NAME, type AccountRow, type Platform } from "@/lib/schema";
+import { Alerts } from "./alerts";
 import { message, send } from "./client";
 
 const HINT: Record<Platform, string> = {
@@ -11,7 +12,8 @@ const HINT: Record<Platform, string> = {
   youtube: "Choose your Google account and tick every box it shows.",
 };
 
-export function Accounts({ accounts, ready, notice }: {
+export function Accounts({ accounts, ready, notice, pushKey }: {
+  pushKey: string;
   accounts: AccountRow[]; ready: Platform[]; notice: { bad: boolean; text: string } | null }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -43,10 +45,11 @@ export function Accounts({ accounts, ready, notice }: {
   });
   return (
     <div className="narrow">
-      <h1>{accounts.length ? "Accounts" : "Connect your accounts"}</h1>
-      <p>Press a button, log in on the platform&apos;s own page, and you are back here. Never Down never sees your social media passwords.</p>
+      <h1>Accounts</h1>
+      <p>{ready.length ? "Connect a platform and your videos go out by themselves. For the others, your phone" : "Your phone"} gets an alert at the planned time, with the video and caption ready to post.</p>
       {(error || notice) && <p className={`note ${error || notice?.bad ? "bad" : ""}`} role="status">{error || notice?.text}
         {!error && !notice?.bad && active && <> <Link href="/new">Schedule a video</Link></>}</p>}
+      <Alerts pushKey={pushKey} />
       {[...PLATFORMS].sort((a, b) => Number(ready.includes(b)) - Number(ready.includes(a))).map((p) => {
         const mine = accounts.filter((a) => a.platform === p);
         return (
@@ -56,7 +59,7 @@ export function Accounts({ accounts, ready, notice }: {
               {ready.includes(p)
                 ? <button className={mine.length ? "secondary" : ""} disabled={waiting} onClick={() => connect(p)}>
                     {opening === p ? `Opening ${PLATFORM_NAME[p]}…` : mine.length ? "Add another" : `Connect ${PLATFORM_NAME[p]}`}</button>
-                : <span className="muted">Coming soon</span>}
+                : <span className="muted">Posts by reminder</span>}
             </div>
             {ready.includes(p) && !mine.length && <p className="muted">{HINT[p]}</p>}
             {mine.map((a) => (
@@ -72,6 +75,7 @@ export function Accounts({ accounts, ready, notice }: {
           </section>
         );
       })}
+      {ready.length > 0 && <p className="muted">You log in on the platform&apos;s own page. Never Down never sees your social media passwords.</p>}
     </div>
   );
 }

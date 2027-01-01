@@ -41,6 +41,9 @@ export const cookieOptions = () => ({
   httpOnly: true, secure: appUrl().startsWith("https://"), sameSite: "lax" as const, path: "/",
 });
 
+/** Remembers which alert device this browser is, so that signing out here also stops its alerts. */
+export const DEVICE_COOKIE = "never-down.device";
+
 type Ctx<P> = { params: Promise<P> };
 
 /** Wraps API routes: two-step session, same-origin check on writes, and no internal details in errors. */

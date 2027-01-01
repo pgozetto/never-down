@@ -15,6 +15,7 @@ export default function Privacy() {
         <li><b>Your login:</b> your email, a scrambled (hashed) password and your encrypted two-step login secret. For each sign-in, also the IP address and browser, to protect your account.</li>
         <li><b>Your connected accounts:</b> the account&apos;s ID, name and picture, and the access keys the platform gives us. The keys are encrypted. We never receive your social media passwords.</li>
         <li><b>Your content:</b> the videos you upload, their titles, captions, settings and schedule, and the result of each post.</li>
+        <li><b>Your alert devices:</b> if you turn on alerts, the private address your browser gives us for sending them.</li>
         <li><b>An activity list:</b> sign-ins, connections and posts, which you can see on the Security page.</li>
       </ul>
 
@@ -24,6 +25,7 @@ export default function Privacy() {
       <h2>Who receives it</h2>
       <ul>
         <li>The platforms you choose receive the videos and text you schedule for them.</li>
+        <li>If you turn on alerts, your browser&apos;s own service (Apple, Google, Mozilla or Microsoft) delivers them. Their text is encrypted on the way.</li>
         <li>Vercel runs the website, and Neon stores the database and videos, in the United States. If email is turned on, Resend delivers confirmation and password messages.</li>
       </ul>
 
@@ -32,11 +34,12 @@ export default function Privacy() {
       <p>Never Down&apos;s use and transfer of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
       <h2>Cookies</h2>
-      <p>Only the cookies needed to sign you in and to connect an account safely. There is no advertising or tracking.</p>
+      <p>Only the cookies needed to sign you in, to connect an account safely and to remember that alerts are on. There is no advertising or tracking.</p>
 
       <h2 id="delete">How long it is kept, and how to delete it</h2>
       <ul>
         <li>Disconnect an account on the Accounts page and its access keys are deleted at once. Its scheduled posts are cancelled.</li>
+        <li>Turn off alerts or sign out on a device, and its alert address is deleted.</li>
         <li>Everything else is kept while you have an account.</li>
         <li>To delete your account with all its videos and data, {contact
           ? <>write to <a href={`mailto:${contact}`}>{contact}</a> from the email you signed up with. It is done within 30 days.</>

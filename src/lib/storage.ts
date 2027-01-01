@@ -14,8 +14,11 @@ const at = (Key: string) => ({ Bucket: env("STORAGE_BUCKET"), Key });
 
 export const uploadLink = (key: string, mime: string) =>
   getSignedUrl(s3(), new PutObjectCommand({ ...at(key), ContentType: mime }), { expiresIn: 3600 });
-export const downloadLink = (key: string, seconds: number) =>
-  getSignedUrl(s3(), new GetObjectCommand(at(key)), { expiresIn: seconds });
+/** With `saveAs`, a browser that opens the link saves the file under that name. */
+export const downloadLink = (key: string, seconds: number, saveAs?: string) =>
+  getSignedUrl(s3(), new GetObjectCommand({ ...at(key), ResponseContentDisposition: saveAs && contentDisposition(saveAs) }), { expiresIn: seconds });
+const contentDisposition = (name: string) =>
+  `attachment; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
 export const removeFile = (key: string) => s3().send(new DeleteObjectCommand(at(key)));
 
 export const writeNote = (key: string, Body: string) => s3().send(new PutObjectCommand({ ...at(key), Body, ContentType: "text/plain" }));

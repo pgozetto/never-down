@@ -46,11 +46,17 @@ export const targetSchema = z.discriminatedUnion("platform", [
   }),
 ]);
 
+const reminder = <P extends Platform>(p: P) => z.object({
+  platform: z.literal(p), scheduledAt: base.scheduledAt, caption: caption(p), title: z.string().trim().max(100).default("") });
+/** No login on the platform: the user is alerted at the planned time and posts the video themselves. */
+export const reminderSchema = z.discriminatedUnion("platform", [reminder("instagram"), reminder("tiktok"), reminder("youtube")]);
+
 export const postSchema = z.object({
   videoId: z.uuid(),
   title: z.string().trim().min(1, "Give the post a name").max(120),
-  targets: z.array(targetSchema).min(1, "Choose at least one account").max(20),
-});
+  targets: z.array(targetSchema).max(20).default([]),
+  reminders: z.array(reminderSchema).max(PLATFORMS.length).default([]),
+}).refine((p) => p.targets.length + p.reminders.length > 0, "Choose where to post");
 
 /** Allows "now" (with a little clock drift) up to one year ahead. */
 export function scheduleProblem(iso: string, now = Date.now()): string | null {
@@ -69,11 +75,11 @@ export const videoSchema = z.object({
 
 export type TargetRow = {
   id: string; post_id: string; account_id: string; platform: Platform; caption: string;
-  scheduled_at: string; status: "scheduled" | "publishing" | "published" | "failed" | "needs_review" | "cancelled";
+  scheduled_at: string; status: "scheduled" | "publishing" | "ready" | "published" | "failed" | "needs_review" | "cancelled";
   error: string | null; external_url: string | null;
-  posts: { title: string }; social_accounts: { username: string | null; display_name: string | null };
+  posts: { title: string }; social_accounts: { username: string | null; display_name: string | null; mode: AccountRow["mode"] };
 };
 export type AccountRow = {
   id: string; platform: Platform; username: string | null; display_name: string | null; avatar_url: string | null;
-  status: "active" | "needs_reconnect" | "disconnected";
+  status: "active" | "needs_reconnect" | "disconnected"; mode: "auto" | "reminder";
 };

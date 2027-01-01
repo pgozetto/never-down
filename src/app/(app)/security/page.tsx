@@ -10,7 +10,7 @@ const LABEL: Record<string, string> = {
   "account.connected": "Account connected", "account.disconnected": "Account disconnected",
   "post.scheduled": "Post scheduled", "post.reschedule": "Post moved", "post.cancel": "Post cancelled",
   "post.retry": "Post sent again", "post.mark_published": "Marked as published",
-  "publish.published": "Published", "publish.failed": "Publishing failed", "publish.needs_review": "Needs your check",
+  "publish.published": "Published", "publish.ready": "Time to post", "alerts.on": "Alerts turned on", "alerts.off": "Alerts turned off", "publish.failed": "Publishing failed", "publish.needs_review": "Needs your check",
 };
 type Row = { id: string; action: string; detail: { platform?: Platform; title?: string; error?: string }; created_at: string };
 

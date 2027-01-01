@@ -1,13 +1,13 @@
 "use server";
 import { APIError } from "better-auth/api";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { allow, audit } from "@/lib/db";
+import { allow, audit, sql } from "@/lib/db";
 import { emailAllowed } from "@/lib/env";
-import { authHeaders, readSession, requirePage } from "@/lib/session";
+import { authHeaders, DEVICE_COOKIE, readSession, requirePage } from "@/lib/session";
 
 export type FormState = { error?: string; info?: string };
 const email = z.email("Enter a valid email").transform((e) => e.toLowerCase());
@@ -126,6 +126,13 @@ export async function changePassword(_: FormState, f: FormData): Promise<FormSta
 
 export async function signOut(f: FormData) {
   const h = await authHeaders();
+  const s = await readSession();
+  const device = (await cookies()).get(DEVICE_COOKIE)?.value;
+  if (typeof s !== "string") {
+    if (f.get("everywhere")) await sql("delete from push_devices where user_id = $1", [s.userId]);
+    else if (device) await sql("delete from push_devices where user_id = $1 and id::text = $2", [s.userId, device]);
+  }
+  (await cookies()).delete(DEVICE_COOKIE);
   if (f.get("everywhere")) await auth().api.revokeSessions({ headers: h }).catch(code);
   await auth().api.signOut({ headers: h }).catch(code);
   redirect("/login");

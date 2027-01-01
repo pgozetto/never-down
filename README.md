@@ -1,6 +1,6 @@
 # Never Down
 
-Upload a video once and schedule it for Instagram Reels, TikTok and YouTube from a day, week or month calendar.
+Upload a video once and schedule it for Instagram Reels, TikTok and YouTube from a day, week or month calendar. It publishes by itself on platforms you connect. On the others it alerts your phone, with the video and caption ready to post.
 
 **Stack:** Next.js on Vercel, and Neon for the database, private video storage and the one-minute timer. Login runs inside the app with better-auth, because Neon's managed login has no two-step login yet.
 
@@ -25,7 +25,9 @@ You need a domain with HTTPS. In this guide it is `https://YOUR-DOMAIN`.
 
 **Plan:** the free plan includes 5 GB of stored video and 5 GB of traffic a month. Every platform a video goes to counts as traffic, so a 100 MB video sent to three platforms uses about 300 MB. Above the limit Neon pauses the project and posts stop. For daily posting, use the pay-as-you-go Launch plan.
 
-### 2. Platform apps
+### 2. Platform apps (optional)
+Without these, every platform works by reminder: see "Reminder mode" below. They are needed only for fully automatic posting.
+
 Create a developer app on each platform and register its redirect URL exactly:
 
 | Platform | Where | Redirect URL | Permissions |
@@ -56,7 +58,14 @@ Sign up, confirm your email, scan the QR code with an authenticator app, save th
 - If a platform may have received a post but never confirmed it, the post is marked **Check your profile**. It is never sent again automatically.
 - Posts more than 6 hours late are marked as missed instead of going out at a strange time.
 
+## Reminder mode
+- A platform without a connected account can still be scheduled. At the planned time the worker sends an alert to the user's devices and marks the post **Time to post**.
+- Tapping the alert opens `/post/<id>`: get the video, share it to the platform's app, paste the caption (already copied), and tap "I posted it".
+- Alerts are standard Web Push and need no account anywhere. The key pair is derived from `TOKEN_ENCRYPTION_KEY`, so changing that key means turning alerts on again.
+- On iPhone and iPad (iOS 16.4 or later), alerts work only after adding the site to the Home Screen.
+
 ## Security
+- Alerts are sent only to the browsers' own services, never to another address a client supplies.
 - Two-step login is mandatory. A password alone opens nothing, and wrong codes lock the second step for 15 minutes.
 - Pages read data through a database role that sees one user's rows and can never open tokens or logins. All writes go through validated server routes.
 - Platform tokens are encrypted (AES-256-GCM) with a key that is not in the database, and no browser can read them.
