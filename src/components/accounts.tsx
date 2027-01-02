@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PLATFORMS, PLATFORM_NAME, type AccountRow, type Platform } from "@/lib/schema";
 import { Alerts } from "./alerts";
-import { PlatformIcon } from "./icon";
 import { message, send } from "./client";
 import { Profiles } from "./profiles";
 
@@ -57,7 +56,7 @@ export function Accounts({ accounts, ready, draftPlatforms, notice, pushKey }: {
         return (
           <section key={p} className="account" data-platform={p}>
             <div className="row spread">
-              <h2 className="with"><PlatformIcon p={p} />{PLATFORM_NAME[p]}</h2>
+              <h2>{PLATFORM_NAME[p]}</h2>
               {ready.includes(p)
                 ? <button className={mine.length ? "secondary" : ""} disabled={waiting} onClick={() => connect(p)}>
                     {opening === p ? `Opening ${PLATFORM_NAME[p]}…` : mine.length ? "Add another" : `Connect ${PLATFORM_NAME[p]}`}</button>

@@ -15,7 +15,7 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
     if (s === "setup") redirect("/mfa");
     return (
       <div className="gate">
-        <p className="brand"><Wheel size={36} />Never Down</p>
+        <p className="brand"><Wheel size={56} look="tile" />Never Down</p>
         <h1>Connect {r.name}?</h1>
         <p>Signed in as {typeof s === "string" ? "" : s.email}.</p>
         <p><b>{r.name} will be able to</b></p>
@@ -29,7 +29,7 @@ export default async function Connect({ searchParams }: { searchParams: Promise<
   }
   return (
     <div className="gate">
-      <p className="brand"><Wheel size={36} />Never Down</p>
+      <p className="brand"><Wheel size={56} look="tile" />Never Down</p>
       <h1>This did not work</h1>
       <p>Only Claude can connect to Never Down, and each request lasts 15 minutes. Go back to Claude and press Connect again.</p>
       <a href="/">Go to Never Down</a>
